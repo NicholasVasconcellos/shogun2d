@@ -17,7 +17,7 @@ const DEFAULT_COLLIDER: ColliderConfig = {
   width: 24,
   height: 40,
   offsetX: 36,
-  offsetY: 50,
+  offsetY: 42,
   radius: 20,
   circleOffsetX: 38,
   circleOffsetY: 38,

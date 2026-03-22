@@ -272,9 +272,9 @@ export class PlayerController {
     this.isGrounded = body.blocked.down || body.touching.down;
 
     // Wall check
-    this.isTouchingWall = body.blocked.left || body.blocked.right;
-    if (body.blocked.left) this.wallDirection = -1;
-    else if (body.blocked.right) this.wallDirection = 1;
+    this.isTouchingWall = body.blocked.left || body.blocked.right || body.touching.left || body.touching.right;
+    if (body.blocked.left || body.touching.left) this.wallDirection = -1;
+    else if (body.blocked.right || body.touching.right) this.wallDirection = 1;
 
     // Timers
     if (this.isGrounded) {
@@ -393,8 +393,15 @@ export class PlayerController {
       anim = 'player-wall-slide';
     } else if (!this.isGrounded) {
       anim = body.velocity.y < 0 ? 'player-jump' : 'player-fall';
-    } else if (Math.abs(body.velocity.x) > 20) {
-      anim = Math.abs(body.velocity.x) > this.config.moveSpeed * 1.2 ? 'player-run' : 'player-run';
+    } else if (Math.abs(this.getInputX()) > 0) {
+      // Grounded movement
+      const inputX = this.getInputX();
+      const isPushing = (inputX > 0 && (body.blocked.right || body.touching.right)) ||
+                        (inputX < 0 && (body.blocked.left || body.touching.left));
+      
+      // If pushing against a wall/object, stay idle to avoid flicker
+      // Otherwise run if we have input
+      anim = isPushing ? 'player-idle' : 'player-run';
     }
 
     if (this.currentAnim !== anim) {
