@@ -3,7 +3,7 @@ import { PlayerController } from '../player/PlayerController';
 import { DevPanel } from '../debug/DevPanel';
 import { getBuilderAssetById } from '../level/builderAssets';
 import { LevelBuilder } from '../level/LevelBuilder';
-import { getLevelTiles } from '../level/levelState';
+import { getLayers, getLevelTiles } from '../level/levelState';
 
 export class GameScene extends Phaser.Scene {
   private player!: PlayerController;
@@ -111,17 +111,27 @@ export class GameScene extends Phaser.Scene {
   }
 
   private buildPlacedTiles(): void {
+    const layers = getLayers();
+    const layerMap = new Map(layers.map((l) => [l.id, l]));
+
     getLevelTiles().forEach((tile) => {
       const asset = getBuilderAssetById(tile.assetId);
+      const layer = layerMap.get(tile.layerId);
+      const layerDepth = layer ? layer.order * 10 + 10 : 10;
+
       const sprite = this.add.image(tile.x, tile.y, asset.texture, asset.frame)
         .setScale(asset.scale)
-        .setDepth(10);
+        .setDepth(layerDepth);
 
-      const physicsSprite = this.level.platforms.create(tile.x, tile.y, undefined) as Phaser.Physics.Arcade.Sprite;
-      physicsSprite.setVisible(false);
-      const body = physicsSprite.body as Phaser.Physics.Arcade.StaticBody;
-      body.setSize(tile.colliderWidth, tile.colliderHeight);
-      body.setOffset(-tile.colliderWidth / 2, -tile.colliderHeight / 2);
+      // Effective collision = layer collision AND tile collision
+      const hasCollision = (layer?.collisionEnabled ?? true) && tile.collisionEnabled;
+      if (hasCollision) {
+        const physicsSprite = this.level.platforms.create(tile.x, tile.y, undefined) as Phaser.Physics.Arcade.Sprite;
+        physicsSprite.setVisible(false);
+        const body = physicsSprite.body as Phaser.Physics.Arcade.StaticBody;
+        body.setSize(tile.colliderWidth, tile.colliderHeight);
+        body.setOffset(-tile.colliderWidth / 2, -tile.colliderHeight / 2);
+      }
 
       if (this.devMode) {
         const overlay = this.createColliderOverlay(tile.x, tile.y, tile.colliderWidth, tile.colliderHeight, sprite.depth + 1);

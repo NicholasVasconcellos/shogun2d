@@ -2,11 +2,18 @@ import Phaser from 'phaser';
 import { BUILDER_ASSETS, BuilderAssetDefinition, getBuilderAssetById } from '../level/builderAssets';
 import { LevelBuilder } from '../level/LevelBuilder';
 import {
+  createLayer,
   createLevelTile,
+  deleteLayer,
   deleteLevelTile,
+  getLayerById,
+  getLayers,
   getLevelTiles,
+  LayerData,
   PlacedTileData,
+  restoreLayer,
   restoreLevelTile,
+  updateLayer,
   updateLevelTile,
 } from '../level/levelState';
 
@@ -15,7 +22,6 @@ interface PlacedAsset {
   asset: BuilderAssetDefinition;
   sprite: Phaser.GameObjects.Image;
   collider: Phaser.GameObjects.Rectangle;
-  deleteButton: Phaser.GameObjects.Container;
 }
 
 interface UndoAction {
@@ -46,8 +52,17 @@ export class LevelBuilderScene extends Phaser.Scene {
   private cameraKeys?: Record<string, Phaser.Input.Keyboard.Key>;
   private placedAssets: PlacedAsset[] = [];
   private lastDragPlaceKey?: string;
+  private activeTool: 'paint' | 'eraser' = 'paint';
   private isPainting = false;
   private paintBatchTileIds: string[] = [];
+  private paintBatchReplacedSnapshots: PlacedTileData[] = [];
+  private eraseBatchSnapshots: PlacedTileData[] = [];
+  private paintToolBtn!: HTMLButtonElement;
+  private eraserToolBtn!: HTMLButtonElement;
+
+  // Layers
+  private activeLayerId = 'layer-1';
+  private layerListContainer!: HTMLDivElement;
 
   // Undo / redo
   private undoStack: UndoAction[] = [];
@@ -55,6 +70,7 @@ export class LevelBuilderScene extends Phaser.Scene {
   private undoBtn!: HTMLButtonElement;
   private redoBtn!: HTMLButtonElement;
   private dragStartPos?: { x: number; y: number };
+  private keydownHandler?: (e: KeyboardEvent) => void;
 
   private playerX?: number;
   private playerY?: number;
@@ -111,6 +127,9 @@ export class LevelBuilderScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.uiRoot.remove();
       this.assetItems = [];
+      if (this.keydownHandler) {
+        document.removeEventListener('keydown', this.keydownHandler);
+      }
     });
   }
 
@@ -215,6 +234,20 @@ export class LevelBuilderScene extends Phaser.Scene {
     this.buildAssetGrid(listContainer);
     sidebar.appendChild(listContainer);
 
+    // Layers section
+    const layersSection = this.el('div', 'px-4 py-3 border-t border-brd/60');
+    const layersHeader = this.el('div', 'flex items-center justify-between mb-2');
+    const layersTitle = this.el('span', 'text-[10px] font-mono text-txt-muted tracking-wider');
+    layersTitle.textContent = 'LAYERS';
+    const addLayerBtn = this.createCtrlBtn('+', () => this.addLayer());
+    layersHeader.append(layersTitle, addLayerBtn);
+    layersSection.appendChild(layersHeader);
+
+    this.layerListContainer = this.el('div', 'space-y-1 max-h-[140px] overflow-y-auto se-scroll') as HTMLDivElement;
+    layersSection.appendChild(this.layerListContainer);
+    sidebar.appendChild(layersSection);
+    this.rebuildLayerList();
+
     // Undo / Redo row
     const undoRedoSection = this.el('div', 'px-4 py-2 border-t border-brd/60 flex gap-2');
 
@@ -241,6 +274,28 @@ export class LevelBuilderScene extends Phaser.Scene {
     undoRedoSection.append(this.undoBtn, this.redoBtn);
     sidebar.appendChild(undoRedoSection);
 
+    // Tool buttons (Paint / Eraser)
+    const toolSection = this.el('div', 'px-4 py-2 border-t border-brd/60 flex gap-2');
+
+    this.paintToolBtn = this.el('button', [
+      'flex-1 h-8 rounded font-sans text-xs font-medium',
+      'bg-accent/20 border border-accent text-accent',
+      'hover:bg-accent/30 transition-colors',
+    ].join(' ')) as HTMLButtonElement;
+    this.paintToolBtn.textContent = 'PAINT';
+    this.paintToolBtn.addEventListener('click', () => this.setTool('paint'));
+
+    this.eraserToolBtn = this.el('button', [
+      'flex-1 h-8 rounded font-sans text-xs font-medium',
+      'bg-panel-button border border-brd text-txt-muted',
+      'hover:bg-brd-bright hover:border-brd-bright transition-colors',
+    ].join(' ')) as HTMLButtonElement;
+    this.eraserToolBtn.textContent = 'ERASER';
+    this.eraserToolBtn.addEventListener('click', () => this.setTool('eraser'));
+
+    toolSection.append(this.paintToolBtn, this.eraserToolBtn);
+    sidebar.appendChild(toolSection);
+
     // Action buttons
     const actionsSection = this.el('div', 'px-4 py-2 border-t border-brd/60 flex gap-2');
 
@@ -266,7 +321,7 @@ export class LevelBuilderScene extends Phaser.Scene {
     // Help text
     const helpSection = this.el('div', 'px-4 py-2 border-t border-brd/40');
     const helpText = this.el('p', 'text-[10px] text-txt-muted leading-relaxed');
-    helpText.textContent = 'Click tile to select, click canvas to place. WASD to pan. Click placed tiles to select/drag. DEL to delete. Ctrl+Z undo, Ctrl+Shift+Z redo. ESC to exit.';
+    helpText.textContent = 'Click tile to select, click canvas to place. WASD to pan. Click placed tiles to select/drag. DEL to delete. B paint, E eraser. Ctrl+Z undo, Ctrl+Shift+Z redo. ESC to exit.';
     helpSection.appendChild(helpText);
     sidebar.appendChild(helpSection);
 
@@ -420,18 +475,25 @@ export class LevelBuilderScene extends Phaser.Scene {
       this.deleteSelectedTile();
     });
 
-    // Undo / Redo shortcuts (Ctrl+Z / Ctrl+Shift+Z)
-    this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.Z).on('down', () => {
-      const ctrl = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.CTRL, false, false);
-      const meta = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.ALT, false, false);
-      if (!ctrl.isDown && !meta.isDown) return;
-      const shift = this.input.keyboard!.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT, false, false);
-      if (shift.isDown) {
-        this.redo();
-      } else {
-        this.undo();
-      }
+    this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.B).on('down', () => {
+      this.setTool('paint');
     });
+    this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.E).on('down', () => {
+      this.setTool('eraser');
+    });
+
+    // Undo / Redo shortcuts (Ctrl+Z / Ctrl+Shift+Z, Cmd+Z / Cmd+Shift+Z)
+    this.keydownHandler = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) {
+          this.redo();
+        } else {
+          this.undo();
+        }
+      }
+    };
+    document.addEventListener('keydown', this.keydownHandler);
 
     // Trackpad / mouse wheel to scroll the camera (both axes)
     this.input.on('wheel', (_pointer: Phaser.Input.Pointer, _over: Phaser.GameObjects.GameObject[], dx: number, dy: number) => {
@@ -440,43 +502,66 @@ export class LevelBuilderScene extends Phaser.Scene {
       cam.scrollY = Phaser.Math.Clamp(cam.scrollY + dy, 0, this.level.WORLD_HEIGHT - cam.height);
     });
 
-    // Click on canvas to place a tile (only if no interactive object was clicked)
+    // Click on canvas to place or erase a tile (only if no interactive object was clicked)
     this.input.on(
       'pointerdown',
       (pointer: Phaser.Input.Pointer, currentlyOver: Phaser.GameObjects.GameObject[]) => {
         if (currentlyOver.length > 0) return;
         this.isPainting = true;
-        this.paintBatchTileIds = [];
         const point = this.getSnappedPoint(pointer);
         this.lastDragPlaceKey = `${point.x},${point.y}`;
-        this.placeAsset(this.selectedAsset, point.x, point.y);
+        if (this.activeTool === 'eraser') {
+          this.eraseBatchSnapshots = [];
+          this.eraseAtPosition(point.x, point.y);
+        } else {
+          this.paintBatchTileIds = [];
+          this.paintBatchReplacedSnapshots = [];
+          this.placeAsset(this.selectedAsset, point.x, point.y);
+        }
       }
     );
 
-    // Drag while holding mouse to continuously place tiles
+    // Drag while holding mouse to continuously place or erase tiles
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
       if (!pointer.isDown || !this.isPainting) return;
       const point = this.getSnappedPoint(pointer);
       const key = `${point.x},${point.y}`;
       if (key === this.lastDragPlaceKey) return;
       this.lastDragPlaceKey = key;
-      this.placeAsset(this.selectedAsset, point.x, point.y);
+      if (this.activeTool === 'eraser') {
+        this.eraseAtPosition(point.x, point.y);
+      } else {
+        this.placeAsset(this.selectedAsset, point.x, point.y);
+      }
     });
 
     this.input.on('pointerup', () => {
+      // Flush eraser batch as a single undo action
+      if (this.isPainting && this.activeTool === 'eraser' && this.eraseBatchSnapshots.length > 0) {
+        const snapshots = [...this.eraseBatchSnapshots];
+        this.pushAction({
+          undo: () => {
+            for (const snap of snapshots) {
+              restoreLevelTile(snap);
+              this.placeAsset(getBuilderAssetById(snap.assetId), snap.x, snap.y, snap, false);
+            }
+          },
+          redo: () => {
+            for (const snap of snapshots) {
+              const found = this.placedAssets.find((a) => a.tileId === snap.id);
+              if (found) this.deletePlacedAsset(found, false);
+            }
+          },
+        });
+        this.eraseBatchSnapshots = [];
+      }
       // Flush paint batch as a single undo action
       if (this.isPainting && this.paintBatchTileIds.length > 0) {
         const batchIds = [...this.paintBatchTileIds];
+        const replacedSnaps = [...this.paintBatchReplacedSnapshots];
         const snapshots = batchIds.map((id) => {
           const pa = this.placedAssets.find((a) => a.tileId === id)!;
-          return {
-            id,
-            assetId: pa.asset.id,
-            x: pa.sprite.x,
-            y: pa.sprite.y,
-            colliderWidth: pa.collider.displayWidth,
-            colliderHeight: pa.collider.displayHeight,
-          } as PlacedTileData;
+          return this.snapshotPlacedAsset(pa);
         });
         this.pushAction({
           undo: () => {
@@ -484,8 +569,16 @@ export class LevelBuilderScene extends Phaser.Scene {
               const found = this.placedAssets.find((a) => a.tileId === snap.id);
               if (found) this.deletePlacedAsset(found, false);
             }
+            for (const replaced of replacedSnaps) {
+              restoreLevelTile(replaced);
+              this.placeAsset(getBuilderAssetById(replaced.assetId), replaced.x, replaced.y, replaced, false);
+            }
           },
           redo: () => {
+            for (const replaced of replacedSnaps) {
+              const orig = this.placedAssets.find((a) => a.tileId === replaced.id);
+              if (orig) this.deletePlacedAsset(orig, false);
+            }
             for (const snap of snapshots) {
               restoreLevelTile(snap);
               this.placeAsset(getBuilderAssetById(snap.assetId), snap.x, snap.y, snap, false);
@@ -494,6 +587,7 @@ export class LevelBuilderScene extends Phaser.Scene {
         });
       }
       this.paintBatchTileIds = [];
+      this.paintBatchReplacedSnapshots = [];
       this.lastDragPlaceKey = undefined;
       this.isPainting = false;
     });
@@ -518,7 +612,6 @@ export class LevelBuilderScene extends Phaser.Scene {
         placedAsset.collider.displayWidth,
         placedAsset.collider.displayHeight
       );
-      this.layoutDeleteButton(placedAsset);
       updateLevelTile(placedAsset.tileId, { x: point.x, y: point.y });
     });
 
@@ -540,7 +633,6 @@ export class LevelBuilderScene extends Phaser.Scene {
           found.sprite.setPosition(from.x, from.y);
           found.collider.setPosition(from.x, from.y);
           this.updateStaticBody(found.sprite, found.collider.displayWidth, found.collider.displayHeight);
-          this.layoutDeleteButton(found);
           updateLevelTile(tileId, { x: from.x, y: from.y });
         },
         redo: () => {
@@ -549,7 +641,6 @@ export class LevelBuilderScene extends Phaser.Scene {
           found.sprite.setPosition(to.x, to.y);
           found.collider.setPosition(to.x, to.y);
           this.updateStaticBody(found.sprite, found.collider.displayWidth, found.collider.displayHeight);
-          this.layoutDeleteButton(found);
           updateLevelTile(tileId, { x: to.x, y: to.y });
         },
       });
@@ -559,6 +650,29 @@ export class LevelBuilderScene extends Phaser.Scene {
   /* ------------------------------------------------------------------ */
   /*  Tile management                                                    */
   /* ------------------------------------------------------------------ */
+
+  private snapshotPlacedAsset(pa: PlacedAsset): PlacedTileData {
+    const tile = getLevelTiles().find((t) => t.id === pa.tileId);
+    return {
+      id: pa.tileId,
+      assetId: pa.asset.id,
+      x: pa.sprite.x,
+      y: pa.sprite.y,
+      colliderWidth: pa.collider.displayWidth,
+      colliderHeight: pa.collider.displayHeight,
+      layerId: tile?.layerId ?? this.activeLayerId,
+      collisionEnabled: tile?.collisionEnabled ?? true,
+    };
+  }
+
+  private findTileAtPosition(x: number, y: number, layerId?: string): PlacedAsset | undefined {
+    const filterLayer = layerId ?? this.activeLayerId;
+    return this.placedAssets.find((pa) => {
+      if (pa.sprite.x !== x || pa.sprite.y !== y) return false;
+      const tile = getLevelTiles().find((t) => t.id === pa.tileId);
+      return tile?.layerId === filterLayer;
+    });
+  }
 
   private loadPlacedTiles(): void {
     getLevelTiles().forEach((tile) => {
@@ -573,17 +687,30 @@ export class LevelBuilderScene extends Phaser.Scene {
     existingTile?: PlacedTileData,
     recordAction = true
   ): void {
+    // Replace existing tile at this position (skip when loading existing tiles)
+    let replacedSnapshot: PlacedTileData | null = null;
+    if (!existingTile) {
+      const occupant = this.findTileAtPosition(x, y);
+      if (occupant) {
+        replacedSnapshot = this.snapshotPlacedAsset(occupant);
+        this.deletePlacedAsset(occupant, false);
+      }
+    }
+
     const tileData = existingTile ?? createLevelTile({
       assetId: asset.id,
       x,
       y,
       colliderWidth: this.colliderWidth,
       colliderHeight: this.colliderHeight,
+      layerId: this.activeLayerId,
+      collisionEnabled: true,
     });
 
+    const layerDepth = this.getLayerBaseDepth(tileData.layerId);
     const sprite = this.add.image(x, y, asset.texture, asset.frame)
       .setScale(asset.scale)
-      .setDepth(10)
+      .setDepth(layerDepth)
       .setInteractive({ useHandCursor: true });
 
     this.physics.add.existing(sprite, true);
@@ -591,15 +718,13 @@ export class LevelBuilderScene extends Phaser.Scene {
     const collider = this.add.rectangle(x, y, tileData.colliderWidth, tileData.colliderHeight)
       .setStrokeStyle(2, 0x63b3ed, 0.9)
       .setFillStyle(0x63b3ed, 0.14)
-      .setDepth(11);
+      .setDepth(layerDepth + 1);
 
-    const deleteButton = this.createDeleteButton();
     const placedAsset: PlacedAsset = {
       tileId: tileData.id,
       asset,
       sprite,
       collider,
-      deleteButton,
     };
 
     sprite.setData('placedAsset', placedAsset);
@@ -611,8 +736,14 @@ export class LevelBuilderScene extends Phaser.Scene {
       this.refreshPlacedHighlights();
     });
 
+    // Respect layer visibility
+    const tileLayer = getLayerById(tileData.layerId);
+    if (tileLayer && !tileLayer.visible) {
+      sprite.setVisible(false);
+      collider.setVisible(false);
+    }
+
     this.updateStaticBody(sprite, collider.displayWidth, collider.displayHeight);
-    this.layoutDeleteButton(placedAsset);
     this.placedAssets.push(placedAsset);
     this.selectedPlacedAsset = placedAsset;
     this.refreshPlacedHighlights();
@@ -620,12 +751,21 @@ export class LevelBuilderScene extends Phaser.Scene {
     if (recordAction && !this.isPainting) {
       // Single-click place: push immediately
       const tileId = tileData.id;
+      const replaced = replacedSnapshot;
       this.pushAction({
         undo: () => {
           const found = this.placedAssets.find((a) => a.tileId === tileId);
           if (found) this.deletePlacedAsset(found, false);
+          if (replaced) {
+            restoreLevelTile(replaced);
+            this.placeAsset(getBuilderAssetById(replaced.assetId), replaced.x, replaced.y, replaced, false);
+          }
         },
         redo: () => {
+          if (replaced) {
+            const orig = this.placedAssets.find((a) => a.tileId === replaced.id);
+            if (orig) this.deletePlacedAsset(orig, false);
+          }
           restoreLevelTile(tileData);
           this.placeAsset(asset, tileData.x, tileData.y, tileData, false);
         },
@@ -633,43 +773,10 @@ export class LevelBuilderScene extends Phaser.Scene {
     } else if (recordAction && this.isPainting) {
       // Painting: collect tile IDs, batch action pushed on pointerup
       this.paintBatchTileIds.push(tileData.id);
-    }
-  }
-
-  private createDeleteButton(): Phaser.GameObjects.Container {
-    const background = this.add.circle(0, 0, 12, 0x9b2c2c, 1)
-      .setStrokeStyle(2, 0xfbd38d, 1);
-    const label = this.add.text(0, -1, '\u2715', {
-      fontSize: '13px',
-      fontStyle: 'bold',
-      color: '#fff5f5',
-    }).setOrigin(0.5);
-
-    const button = this.add.container(0, 0, [background, label])
-      .setDepth(999)
-      .setSize(24, 24)
-      .setInteractive(new Phaser.Geom.Circle(0, 0, 14), Phaser.Geom.Circle.Contains);
-
-    button.on('pointerover', () => {
-      background.setFillStyle(0xc53030, 1);
-      background.setScale(1.15);
-      label.setScale(1.15);
-    });
-    button.on('pointerout', () => {
-      background.setFillStyle(0x9b2c2c, 1);
-      background.setScale(1);
-      label.setScale(1);
-    });
-
-    button.on('pointerdown', (_pointer: Phaser.Input.Pointer, _localX: number, _localY: number, event: Phaser.Types.Input.EventData) => {
-      event.stopPropagation();
-      const placedAsset = this.placedAssets.find((item) => item.deleteButton === button);
-      if (placedAsset) {
-        this.deletePlacedAsset(placedAsset);
+      if (replacedSnapshot) {
+        this.paintBatchReplacedSnapshots.push(replacedSnapshot);
       }
-    });
-
-    return button;
+    }
   }
 
   private updateStaticBody(
@@ -696,6 +803,238 @@ export class LevelBuilderScene extends Phaser.Scene {
     this.refreshPlacedHighlights();
     this.refreshHud();
     this.refreshPlacementPreview();
+  }
+
+  private setTool(tool: 'paint' | 'eraser'): void {
+    this.activeTool = tool;
+    if (tool === 'eraser') {
+      this.placementPreview?.setVisible(false);
+      this.placementPreviewCollider?.setVisible(false);
+    } else {
+      this.placementPreview?.setVisible(true);
+      this.placementPreviewCollider?.setVisible(true);
+    }
+    this.refreshToolButtons();
+  }
+
+  private refreshToolButtons(): void {
+    const activeClasses = 'flex-1 h-8 rounded font-sans text-xs font-medium bg-accent/20 border border-accent text-accent hover:bg-accent/30 transition-colors';
+    const inactiveClasses = 'flex-1 h-8 rounded font-sans text-xs font-medium bg-panel-button border border-brd text-txt-muted hover:bg-brd-bright hover:border-brd-bright transition-colors';
+    this.paintToolBtn.className = this.activeTool === 'paint' ? activeClasses : inactiveClasses;
+    this.eraserToolBtn.className = this.activeTool === 'eraser' ? activeClasses : inactiveClasses;
+  }
+
+  private eraseAtPosition(x: number, y: number): void {
+    const occupant = this.findTileAtPosition(x, y);
+    if (!occupant) return;
+    const snapshot = this.snapshotPlacedAsset(occupant);
+    this.eraseBatchSnapshots.push(snapshot);
+    this.deletePlacedAsset(occupant, false);
+  }
+
+  /* ------------------------------------------------------------------ */
+  /*  Layer management                                                   */
+  /* ------------------------------------------------------------------ */
+
+  private rebuildLayerList(): void {
+    this.layerListContainer.innerHTML = '';
+    const layers = getLayers().sort((a, b) => b.order - a.order); // top layer first
+
+    for (const layer of layers) {
+      const row = this.el('div', [
+        'flex items-center gap-1.5 px-2 py-1 rounded cursor-pointer transition-colors text-[11px]',
+        layer.id === this.activeLayerId
+          ? 'bg-accent/15 border border-accent/50'
+          : 'border border-transparent hover:bg-panel-surface',
+      ].join(' '));
+
+      // Click row to set active layer
+      row.addEventListener('click', () => {
+        this.activeLayerId = layer.id;
+        this.rebuildLayerList();
+      });
+
+      // Visibility toggle
+      const eyeBtn = this.el('button', 'w-5 h-5 flex items-center justify-center text-[10px] rounded hover:bg-brd-bright transition-colors shrink-0') as HTMLButtonElement;
+      eyeBtn.textContent = layer.visible ? '👁' : '—';
+      eyeBtn.title = layer.visible ? 'Hide layer' : 'Show layer';
+      eyeBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.toggleLayerVisibility(layer.id);
+      });
+
+      // Name label
+      const nameEl = this.el('span', 'flex-1 font-mono text-txt-primary truncate');
+      nameEl.textContent = layer.name;
+      nameEl.addEventListener('dblclick', (e) => {
+        e.stopPropagation();
+        this.renameLayer(layer.id, nameEl);
+      });
+
+      // Collision toggle
+      const collBtn = this.el('button', [
+        'w-5 h-5 flex items-center justify-center text-[10px] rounded transition-colors shrink-0',
+        layer.collisionEnabled ? 'text-success' : 'text-txt-muted',
+      ].join(' ')) as HTMLButtonElement;
+      collBtn.textContent = 'C';
+      collBtn.title = layer.collisionEnabled ? 'Collision ON' : 'Collision OFF';
+      collBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const old = layer.collisionEnabled;
+        updateLayer(layer.id, { collisionEnabled: !old });
+        this.rebuildLayerList();
+      });
+
+      // Delete layer button (only if more than 1 layer)
+      if (layers.length > 1) {
+        const delBtn = this.el('button', 'w-5 h-5 flex items-center justify-center text-[10px] text-txt-muted hover:text-accent rounded hover:bg-danger/40 transition-colors shrink-0') as HTMLButtonElement;
+        delBtn.textContent = '✕';
+        delBtn.title = 'Delete layer';
+        delBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          this.removeLayer(layer.id);
+        });
+        row.append(eyeBtn, nameEl, collBtn, delBtn);
+      } else {
+        row.append(eyeBtn, nameEl, collBtn);
+      }
+
+      this.layerListContainer.appendChild(row);
+    }
+  }
+
+  private addLayer(): void {
+    const layers = getLayers();
+    const newLayer = createLayer(`Layer ${layers.length + 1}`);
+    this.activeLayerId = newLayer.id;
+    this.rebuildLayerList();
+
+    const layerSnap = { ...newLayer };
+    this.pushAction({
+      undo: () => {
+        deleteLayer(layerSnap.id);
+        if (this.activeLayerId === layerSnap.id) {
+          this.activeLayerId = getLayers()[0]?.id ?? 'layer-1';
+        }
+        // Remove visual tiles on this layer
+        const toRemove = this.placedAssets.filter((pa) => {
+          const tile = getLevelTiles().find((t) => t.id === pa.tileId);
+          return !tile; // tile was deleted by deleteLayer
+        });
+        for (const pa of toRemove) {
+          pa.sprite.destroy();
+          pa.collider.destroy();
+        }
+        this.placedAssets = this.placedAssets.filter((pa) => !toRemove.includes(pa));
+        this.rebuildLayerList();
+      },
+      redo: () => {
+        restoreLayer(layerSnap);
+        this.activeLayerId = layerSnap.id;
+        this.rebuildLayerList();
+      },
+    });
+  }
+
+  private removeLayer(layerId: string): void {
+    const layerSnap = getLayers().find((l) => l.id === layerId);
+    if (!layerSnap) return;
+
+    // Snapshot tiles on this layer before deletion
+    const tileSnaps = getLevelTiles().filter((t) => t.layerId === layerId);
+    const visualsToRemove = this.placedAssets.filter((pa) =>
+      tileSnaps.some((ts) => ts.id === pa.tileId)
+    );
+
+    // Remove visuals
+    for (const pa of visualsToRemove) {
+      pa.sprite.destroy();
+      pa.collider.destroy();
+    }
+    this.placedAssets = this.placedAssets.filter((pa) => !visualsToRemove.includes(pa));
+
+    deleteLayer(layerId);
+
+    if (this.activeLayerId === layerId) {
+      this.activeLayerId = getLayers()[0]?.id ?? 'layer-1';
+    }
+    this.rebuildLayerList();
+
+    this.pushAction({
+      undo: () => {
+        restoreLayer(layerSnap);
+        for (const ts of tileSnaps) {
+          restoreLevelTile(ts);
+          this.placeAsset(getBuilderAssetById(ts.assetId), ts.x, ts.y, ts, false);
+        }
+        this.activeLayerId = layerSnap.id;
+        this.rebuildLayerList();
+      },
+      redo: () => {
+        const tilesToRemove = this.placedAssets.filter((pa) =>
+          tileSnaps.some((ts) => ts.id === pa.tileId)
+        );
+        for (const pa of tilesToRemove) {
+          pa.sprite.destroy();
+          pa.collider.destroy();
+        }
+        this.placedAssets = this.placedAssets.filter((pa) => !tilesToRemove.includes(pa));
+        deleteLayer(layerId);
+        if (this.activeLayerId === layerId) {
+          this.activeLayerId = getLayers()[0]?.id ?? 'layer-1';
+        }
+        this.rebuildLayerList();
+      },
+    });
+  }
+
+  private toggleLayerVisibility(layerId: string): void {
+    const layer = getLayerById(layerId);
+    if (!layer) return;
+    const newVisible = !layer.visible;
+    updateLayer(layerId, { visible: newVisible });
+
+    // Toggle visibility of all placed assets on this layer
+    for (const pa of this.placedAssets) {
+      const tile = getLevelTiles().find((t) => t.id === pa.tileId);
+      if (tile?.layerId === layerId) {
+        pa.sprite.setVisible(newVisible);
+        pa.collider.setVisible(newVisible);
+      }
+    }
+    this.rebuildLayerList();
+  }
+
+  private renameLayer(layerId: string, nameEl: HTMLElement): void {
+    const layer = getLayerById(layerId);
+    if (!layer) return;
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.value = layer.name;
+    input.className = 'bg-panel-surface border border-brd text-txt-primary text-[11px] font-mono px-1 py-0 rounded w-full outline-none focus:border-accent';
+
+    const commit = () => {
+      const newName = input.value.trim() || layer.name;
+      updateLayer(layerId, { name: newName });
+      this.rebuildLayerList();
+    };
+
+    input.addEventListener('blur', commit);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') commit();
+      if (e.key === 'Escape') this.rebuildLayerList();
+    });
+
+    nameEl.textContent = '';
+    nameEl.appendChild(input);
+    input.focus();
+    input.select();
+  }
+
+  private getLayerBaseDepth(layerId: string): number {
+    const layer = getLayerById(layerId);
+    return layer ? layer.order * 10 + 10 : 10;
   }
 
   private syncColliderControlsFromPlacedAsset(placedAsset: PlacedAsset): void {
@@ -767,7 +1106,6 @@ export class LevelBuilderScene extends Phaser.Scene {
     placedAsset.collider.setSize(w, h);
     placedAsset.collider.setDisplaySize(w, h);
     this.updateStaticBody(placedAsset.sprite, w, h);
-    this.layoutDeleteButton(placedAsset);
     updateLevelTile(placedAsset.tileId, { colliderWidth: w, colliderHeight: h });
   }
 
@@ -783,15 +1121,7 @@ export class LevelBuilderScene extends Phaser.Scene {
       const isSelected = this.selectedPlacedAsset?.tileId === placedAsset.tileId;
       placedAsset.collider.setStrokeStyle(2, isSelected ? 0xf6ad55 : 0x63b3ed, 0.95);
       placedAsset.collider.setFillStyle(isSelected ? 0xf6ad55 : 0x63b3ed, isSelected ? 0.18 : 0.14);
-      placedAsset.deleteButton.setAlpha(isSelected ? 1 : 0.8);
     });
-  }
-
-  private layoutDeleteButton(placedAsset: PlacedAsset): void {
-    placedAsset.deleteButton.setPosition(
-      placedAsset.sprite.x + placedAsset.collider.displayWidth / 2 - 6,
-      placedAsset.sprite.y - placedAsset.collider.displayHeight / 2 + 6
-    );
   }
 
   /* ------------------------------------------------------------------ */
@@ -836,19 +1166,11 @@ export class LevelBuilderScene extends Phaser.Scene {
   }
 
   private deletePlacedAsset(placedAsset: PlacedAsset, recordAction = true): void {
-    const snapshot: PlacedTileData = {
-      id: placedAsset.tileId,
-      assetId: placedAsset.asset.id,
-      x: placedAsset.sprite.x,
-      y: placedAsset.sprite.y,
-      colliderWidth: placedAsset.collider.displayWidth,
-      colliderHeight: placedAsset.collider.displayHeight,
-    };
+    const snapshot = this.snapshotPlacedAsset(placedAsset);
 
     deleteLevelTile(placedAsset.tileId);
     placedAsset.sprite.destroy();
     placedAsset.collider.destroy();
-    placedAsset.deleteButton.destroy();
     this.placedAssets = this.placedAssets.filter((item) => item.tileId !== placedAsset.tileId);
 
     if (this.selectedPlacedAsset?.tileId === placedAsset.tileId) {
