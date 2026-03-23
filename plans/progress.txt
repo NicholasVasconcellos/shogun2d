@@ -1,0 +1,4 @@
+# Phase 1: Core Architecture — Progress Log
+# Agents should append notes here as they complete tasks.
+# Format: [Task #] — Date — Status — Notes
+# ──────────────────────────────────────────────────

@@ -1,0 +1,463 @@
+[
+  {
+    "id": 1,
+    "name": "Create GameObject Base System",
+    "status": "pending",
+    "passes": 0,
+    "Definition of Done": "src/gameObject/GameObject.ts exists with exported SerializedField interface (extended with fieldType), PrefabDefinition interface, and abstract GameObject class. File compiles without errors.",
+    "description": "Create the foundational GameObject system that all other game objects will extend. The SerializedField interface must be extended from the existing one in PlayerController to add a fieldType discriminator ('number' | 'boolean' | 'string') and make min/max/step optional (only required for number). PrefabDefinition defines a prefab template with id, type, label, icon, defaults, and fieldDescriptors. GameObject is an abstract class with id, prefabId, name, x, y, overrides Map, and abstract methods for field access and scene representation.",
+    "category": "GameObject System",
+    "files": [
+      "src/player/PlayerController.ts",
+      "plans/plan.md"
+    ],
+    "steps": [
+      "Read src/player/PlayerController.ts to understand the existing SerializedField interface (lines 1-15) and its usage in getSerializedFields() (lines 221-251)",
+      "Create src/gameObject/GameObject.ts",
+      "Define extended SerializedField interface: keep key, label, value, category; add fieldType: 'number' | 'boolean' | 'string'; make min, max, step optional (only used when fieldType is 'number')",
+      "Define PrefabDefinition interface with: id (string), type (string), label (string), icon (string), defaults (Record<string, unknown>), fieldDescriptors (SerializedField[])",
+      "Define abstract GameObject class with: id (string), prefabId (string), name (string), x (number), y (number), overrides (Map<string, unknown>), and abstract methods: getSerializedFields(): SerializedField[], setFieldValue(key: string, value: unknown): void, createSceneRepresentation(scene: Phaser.Scene): void, destroySceneRepresentation(): void",
+      "Export all interfaces and the abstract class",
+      "Verify the file compiles by running: npx tsc --noEmit src/gameObject/GameObject.ts"
+    ]
+  },
+  {
+    "id": 2,
+    "name": "Update PlayerController SerializedField Import",
+    "status": "pending",
+    "passes": 0,
+    "Definition of Done": "PlayerController imports SerializedField from src/gameObject/GameObject.ts, re-exports it for backward compatibility, and all fields returned by getSerializedFields() include fieldType: 'number'. File compiles without errors.",
+    "description": "Migrate the SerializedField interface out of PlayerController and into the new GameObject module. PlayerController should import from the new canonical location and re-export for any existing consumers. Every field in getSerializedFields() must include the new fieldType property set to 'number' (since all PlayerController fields are numeric).",
+    "category": "GameObject System",
+    "files": [
+      "src/player/PlayerController.ts",
+      "src/gameObject/GameObject.ts",
+      "src/debug/DevPanel.ts"
+    ],
+    "steps": [
+      "Read src/player/PlayerController.ts fully to understand SerializedField usage",
+      "Read src/debug/DevPanel.ts to find where SerializedField is imported from (if at all — it may use the type implicitly)",
+      "Remove the SerializedField interface definition from PlayerController.ts",
+      "Add import: import { SerializedField } from '../gameObject/GameObject'",
+      "Add re-export: export { SerializedField } from '../gameObject/GameObject' (backward compat)",
+      "In getSerializedFields(), add fieldType: 'number' to every field object in the returned array",
+      "Update DevPanel.ts if it imports SerializedField directly from PlayerController (update import path or keep using re-export)",
+      "Verify compilation: npx tsc --noEmit"
+    ]
+  },
+  {
+    "id": 3,
+    "name": "Create Game Object State Store",
+    "status": "pending",
+    "passes": 0,
+    "Definition of Done": "src/gameObject/gameObjectState.ts exists with prefab registry, instance CRUD functions, and override tracking. A 'player' prefab is registered at init using PlayerController's DEFAULT_CONFIG. File compiles without errors.",
+    "description": "Create the central state store for game objects, following the same module-level state pattern used in levelState.ts. This provides a prefab registry (Map of PrefabDefinition), instance management (create/read/update/delete), and override tracking (set/clear/check overrides per instance field). The player prefab should be pre-registered with defaults from PlayerController's DEFAULT_CONFIG.",
+    "category": "GameObject System",
+    "files": [
+      "src/level/levelState.ts",
+      "src/gameObject/GameObject.ts",
+      "src/player/PlayerController.ts",
+      "plans/plan.md"
+    ],
+    "steps": [
+      "Read src/level/levelState.ts to understand the module-level state pattern (Map-based, exported functions, ID auto-increment)",
+      "Read src/player/PlayerController.ts lines 52-80 to get DEFAULT_CONFIG values",
+      "Read src/gameObject/GameObject.ts to import correct types",
+      "Create src/gameObject/gameObjectState.ts",
+      "Implement prefab registry: registerPrefab(prefab: PrefabDefinition), getPrefab(id: string), getAllPrefabs()",
+      "Implement instance state: Map<string, { instanceId: string, prefabId: string, name: string, x: number, y: number, overrides: Map<string, unknown>, gameObject?: GameObject }>",
+      "Implement instance CRUD: createInstance(prefabId, name, x, y) returns id, deleteInstance(id), updateInstance(id, updates), getInstances(), getInstanceById(id), getInstancesByPrefab(prefabId)",
+      "Implement override tracking: setOverride(instanceId, field, value), clearOverride(instanceId, field), isOverridden(instanceId, field), getEffectiveValue(instanceId, field) — returns override if set, else prefab default",
+      "Register the 'player' prefab at module init with defaults from DEFAULT_CONFIG, fieldDescriptors from a static list matching PlayerController's getSerializedFields() categories",
+      "Export all functions",
+      "Verify compilation: npx tsc --noEmit"
+    ]
+  },
+  {
+    "id": 4,
+    "name": "Create PlayerGameObject",
+    "status": "pending",
+    "passes": 0,
+    "Definition of Done": "src/gameObject/PlayerGameObject.ts exists, extends GameObject, correctly delegates getSerializedFields() to PlayerController.getSerializedFields() and setFieldValue() to PlayerController.setConfigValue(). File compiles without errors.",
+    "description": "Create a concrete GameObject subclass that wraps PlayerController. This bridges the existing PlayerController into the new GameObject system. It delegates field access to the PlayerController instance and manages the player's scene representation (the PlayerController sprite). The spawn position (x, y) maps to the player's spawn config values.",
+    "category": "GameObject System",
+    "files": [
+      "src/gameObject/GameObject.ts",
+      "src/gameObject/gameObjectState.ts",
+      "src/player/PlayerController.ts",
+      "plans/plan.md"
+    ],
+    "steps": [
+      "Read src/gameObject/GameObject.ts for the abstract class contract",
+      "Read src/player/PlayerController.ts to understand getSerializedFields() return shape and setConfigValue() signature",
+      "Create src/gameObject/PlayerGameObject.ts",
+      "Extend GameObject abstract class",
+      "Constructor takes: id, name, playerController reference",
+      "Implement getSerializedFields() — delegate to this.playerController.getSerializedFields()",
+      "Implement setFieldValue(key, value) — delegate to this.playerController.setConfigValue(key, value as number)",
+      "Implement createSceneRepresentation(scene) — no-op if player already exists in scene (player is managed by GameScene)",
+      "Implement destroySceneRepresentation() — no-op (player lifecycle managed by GameScene)",
+      "Add getter for playerController reference so EditorOverlay can access it",
+      "Sync x/y with spawnX/spawnY config values",
+      "Verify compilation: npx tsc --noEmit"
+    ]
+  },
+  {
+    "id": 5,
+    "name": "Create TileGameObject",
+    "status": "pending",
+    "passes": 0,
+    "Definition of Done": "src/gameObject/TileGameObject.ts exists, extends GameObject, exposes collisionEnabled/colliderWidth/colliderHeight as serialized fields, and reads/writes through levelState CRUD functions. File compiles without errors.",
+    "description": "Create a concrete GameObject subclass that wraps PlacedTileData from levelState. This is a thin bridge — tiles remain stored in levelState, and TileGameObject reads/writes through the existing CRUD functions. Exposes minimal editable fields: collisionEnabled (boolean), colliderWidth (number), colliderHeight (number).",
+    "category": "GameObject System",
+    "files": [
+      "src/gameObject/GameObject.ts",
+      "src/level/levelState.ts",
+      "plans/plan.md"
+    ],
+    "steps": [
+      "Read src/gameObject/GameObject.ts for the abstract class contract",
+      "Read src/level/levelState.ts to understand PlacedTileData interface and CRUD functions (updateLevelTile, etc.)",
+      "Create src/gameObject/TileGameObject.ts",
+      "Extend GameObject abstract class",
+      "Constructor takes: tileData (PlacedTileData reference)",
+      "Implement getSerializedFields() — return 3 fields: collisionEnabled (fieldType: 'boolean'), colliderWidth (fieldType: 'number', min: 4, max: 64, step: 1), colliderHeight (fieldType: 'number', same range)",
+      "Implement setFieldValue(key, value) — call updateLevelTile(this.id, { [key]: value }) from levelState",
+      "Implement createSceneRepresentation(scene) — no-op (tiles have their own sprite management in the editor)",
+      "Implement destroySceneRepresentation() — no-op",
+      "Override x/y getters to read from the tile data",
+      "Verify compilation: npx tsc --noEmit"
+    ]
+  },
+  {
+    "id": 6,
+    "name": "Refactor DevPanel to Generic Target API",
+    "status": "pending",
+    "passes": 0,
+    "Definition of Done": "DevPanel constructor no longer requires PlayerController. It exposes setTarget(fields, onChange, options?) and clearTarget() methods. When setTarget is called, it renders the provided fields. When clearTarget is called, it shows 'Nothing selected'. Existing functionality (toggle, keyboard shortcut) preserved. File compiles without errors.",
+    "description": "Refactor DevPanel from being hardcoded to PlayerController to accepting any set of SerializedFields via a generic API. The constructor should accept only the callback functions (openLevelBuilder, openSpriteEditor) and options. Field rendering is triggered by setTarget() which receives fields, an onChange callback, and optional override info. clearTarget() resets to empty state.",
+    "category": "DevPanel Refactor",
+    "files": [
+      "src/debug/DevPanel.ts",
+      "src/gameObject/GameObject.ts",
+      "src/player/PlayerController.ts",
+      "src/scenes/GameScene.ts",
+      "plans/plan.md"
+    ],
+    "steps": [
+      "Read src/debug/DevPanel.ts fully to understand current structure",
+      "Read src/scenes/GameScene.ts to see how DevPanel is instantiated (lines 42-59)",
+      "Read src/gameObject/GameObject.ts for SerializedField interface",
+      "Remove PlayerController from constructor params — constructor becomes (openLevelBuilder, openSpriteEditor, options?)",
+      "Add setTarget(fields: SerializedField[], onChange: (key: string, value: unknown) => void, options?: { isOverridden?: (key: string) => boolean, onResetField?: (key: string) => void }) method",
+      "Add clearTarget() method that clears the field section and shows 'Nothing selected' placeholder",
+      "Move field rendering logic from constructor into setTarget() — when called, clear previous fields and rebuild from new fields array",
+      "Store current onChange callback as instance property for field input handlers",
+      "Keep header buttons (Level Builder, Sprite Editor), toggle, F1/backtick shortcut unchanged",
+      "Keep the update() method signature but make runtime info conditional (only show if a playerUpdate callback is provided)",
+      "Temporarily update GameScene.ts to pass player fields via setTarget() after constructing DevPanel (maintain existing behavior)",
+      "Verify compilation: npx tsc --noEmit"
+    ]
+  },
+  {
+    "id": 7,
+    "name": "DevPanel Text Inputs and Override Indicators",
+    "status": "pending",
+    "passes": 0,
+    "Definition of Done": "DevPanel renders text input + arrow buttons (increment/decrement) for number fields instead of sliders. Boolean fields render as checkboxes. Overridden fields show a 3px accent left border and a reset button. All inputs validate on blur/Enter and clamp to min/max.",
+    "description": "Replace the slider-based input rendering in DevPanel with text inputs that have increment/decrement arrow buttons. Add visual indicators for overridden fields (colored left border + reset button). This creates a more precise, Unity-style inspector feel.",
+    "category": "DevPanel Refactor",
+    "files": [
+      "src/debug/DevPanel.ts",
+      "src/gameObject/GameObject.ts",
+      "plans/plan.md"
+    ],
+    "steps": [
+      "Read src/debug/DevPanel.ts to find createFieldRow() method — this is what currently renders sliders",
+      "Replace createFieldRow() with new rendering logic for number fields: [label] [−button] [text input] [+button]",
+      "Text input: type='text', displays formatted value, editable, validates on blur and Enter key",
+      "On blur/Enter: parse number, clamp to min/max, call onChange(key, clampedValue)",
+      "Arrow buttons: onClick increments/decrements by field.step, clamps to min/max",
+      "Add createBooleanRow() for fieldType === 'boolean': renders a checkbox",
+      "Add string field support for fieldType === 'string': renders a text input (no arrows)",
+      "In setTarget(), check options.isOverridden(key) for each field — if true, add 3px solid accent border (e.g., #4fc3f7) on the left of the row",
+      "Add a small reset button (×) next to overridden fields that calls options.onResetField(key)",
+      "Style inputs to match existing dark theme (background #2a2a3e, text white, border subtle)",
+      "Verify all field types render correctly by running the game and opening DevPanel"
+    ]
+  },
+  {
+    "id": 8,
+    "name": "DevPanel Conditional Runtime Section",
+    "status": "pending",
+    "passes": 0,
+    "Definition of Done": "Runtime info (FPS, Position, Velocity, State) is shown only when a PlayerGameObject is the active target. When a non-player object is selected or nothing is selected, runtime section is hidden. Field categories are collapsible.",
+    "description": "Make the runtime information section of DevPanel context-sensitive. It should only display when the selected target is a player (detected via a flag or type check). Also make field category sections collapsible with click-to-toggle headers.",
+    "category": "DevPanel Refactor",
+    "files": [
+      "src/debug/DevPanel.ts",
+      "src/gameObject/PlayerGameObject.ts",
+      "plans/plan.md"
+    ],
+    "steps": [
+      "Read src/debug/DevPanel.ts to find the runtime info section (FPS, Position, Velocity, State lines)",
+      "Add an optional playerUpdate callback to setTarget options: { playerUpdate?: (dt: number) => { fps: number, x: number, y: number, vx: number, vy: number, state: string } }",
+      "In setTarget(), if playerUpdate is provided, show the runtime section; otherwise hide it",
+      "Modify update() to only call playerUpdate and refresh runtime displays if the callback exists",
+      "Make category sections (Horizontal, Jump, Wall, Dash, Physics, Spawn) collapsible: clicking the section header toggles visibility of its fields",
+      "Default all sections to expanded",
+      "Store collapsed state per category name so it persists across setTarget calls",
+      "Verify: select player → runtime section visible; select tile → runtime section hidden"
+    ]
+  },
+  {
+    "id": 9,
+    "name": "Extract TilesetEditorController",
+    "status": "pending",
+    "passes": 0,
+    "Definition of Done": "src/editor/TilesetEditorController.ts exists containing all tile editing logic extracted from LevelBuilderScene: tile placement, erasure, move tool, grid snapping, undo/redo, pointer input handlers, and placement preview. The controller takes a Phaser.Scene reference and works independently. File compiles without errors.",
+    "description": "Extract the core tile editing engine from LevelBuilderScene.ts into a standalone controller class. This is the largest extraction task. The controller manages: active tool state (paint/eraser/move), tile placement and deletion via levelState CRUD, grid snapping, undo/redo stacks, mouse/keyboard input routing, and the placement preview sprite. It emits callbacks for UI updates (selection changed, tool changed, undo state changed).",
+    "category": "Editor Extraction",
+    "files": [
+      "src/scenes/LevelBuilderScene.ts",
+      "src/level/levelState.ts",
+      "src/level/builderAssets.ts",
+      "src/level/LevelBuilder.ts",
+      "plans/plan.md"
+    ],
+    "steps": [
+      "Read src/scenes/LevelBuilderScene.ts fully (all 1260 lines) to map out which code belongs to tile editing vs UI vs lifecycle",
+      "Read src/level/levelState.ts for CRUD function signatures",
+      "Read src/level/builderAssets.ts for BuilderAssetDefinition and BUILDER_ASSETS",
+      "Create src/editor/TilesetEditorController.ts",
+      "Define interfaces: PlacedAsset (tileId, asset, sprite, collider), UndoAction (undo, redo callbacks)",
+      "Define callback interface for UI updates: onToolChanged, onSelectionChanged, onUndoStateChanged, onTileCountChanged",
+      "Constructor takes: scene (Phaser.Scene), callbacks object",
+      "Extract properties: activeTool, selectedAsset, colliderWidth/Height, placedAssets array, undoStack/redoStack, activeLayerId, preview sprite refs",
+      "Extract methods: placeAsset(), deletePlacedAsset(), snapshotPlacedAsset(), updateStaticBody(), eraseAtPosition()",
+      "Extract methods: getSnappedPoint(), selectAsset(), setTool(), adjustColliderWidth/Height(), applyColliderSize()",
+      "Extract methods: pushAction(), undo(), redo()",
+      "Extract input handling: registerInput() — keyboard shortcuts (B/E/M, Ctrl+Z, Ctrl+Shift+Z), pointer events for paint/erase/move",
+      "Extract: loadPlacedTiles() — initializes tile sprites from levelState data",
+      "Extract: placement preview management (create, update position, visibility toggle based on tool)",
+      "Extract: camera panning (WASD keys) into a method the overlay can call",
+      "Add activate()/deactivate() methods to register/unregister input handlers",
+      "Add update() method for per-frame logic (preview position, camera pan)",
+      "Add destroy() method to clean up sprites and input",
+      "Verify compilation: npx tsc --noEmit"
+    ]
+  },
+  {
+    "id": 10,
+    "name": "Create EditorLeftPanel",
+    "status": "pending",
+    "passes": 0,
+    "Definition of Done": "src/editor/EditorLeftPanel.ts exists with a DOM-based left sidebar that supports two modes: tileset (asset grid, collider controls, layer management) and game editor (search bar, prefab palette, hierarchy list). Mode toggle buttons switch between modes. File compiles without errors.",
+    "description": "Create the left sidebar panel as a DOM-based UI component, extracting the sidebar portion of LevelBuilderScene's buildUI(). It has a mode toggle at the top (tile grid icon / globe icon) and renders different content per mode. Tileset mode shows the asset grid, collider width/height controls, and layer management. Game Editor mode shows a search bar, prefab type palette, and a flat hierarchy list with type tags.",
+    "category": "Editor Extraction",
+    "files": [
+      "src/scenes/LevelBuilderScene.ts",
+      "src/level/builderAssets.ts",
+      "src/gameObject/gameObjectState.ts",
+      "plans/plan.md"
+    ],
+    "steps": [
+      "Read src/scenes/LevelBuilderScene.ts buildUI() method (lines 167-336) to understand sidebar structure",
+      "Read src/scenes/LevelBuilderScene.ts buildAssetGrid() and createTileThumb() methods for asset rendering",
+      "Read src/scenes/LevelBuilderScene.ts rebuildLayerList() (lines 892-1091) for layer management UI",
+      "Create src/editor/EditorLeftPanel.ts",
+      "Add el() helper (copy from LevelBuilderScene or create shared utility)",
+      "Constructor creates the sidebar container div (fixed left, dark theme, Tailwind classes)",
+      "Add mode toggle at top: two icon buttons (tileset / game editor), highlight active mode",
+      "Implement setMode('tileset' | 'gameEditor') to switch panel content",
+      "Tileset mode content: buildAssetGrid() — extract from LevelBuilderScene, renders texture groups with thumbnails",
+      "Tileset mode content: collider width/height controls with +/- buttons",
+      "Tileset mode content: layer management panel — add/remove/rename layers, visibility/collision toggles",
+      "Game Editor mode content: search bar input (case-insensitive, filters by name or type)",
+      "Game Editor mode content: prefab palette — lists registered prefabs from gameObjectState with icons",
+      "Game Editor mode content: hierarchy list — flat list of placed instances with type tags, search filtering",
+      "Add callback props: onAssetSelected, onLayerChanged, onPrefabSelected, onInstanceSelected, onColliderChanged",
+      "Add show()/hide()/destroy() methods",
+      "Verify compilation: npx tsc --noEmit"
+    ]
+  },
+  {
+    "id": 11,
+    "name": "Create EditorToolbar",
+    "status": "pending",
+    "passes": 0,
+    "Definition of Done": "src/editor/EditorToolbar.ts exists with a DOM-based top toolbar that shows mode-specific tool buttons. Tileset mode: Paint (B), Eraser (E), Move (M). Game Editor mode: Select (S), Move (M). Active tool is visually highlighted. File compiles without errors.",
+    "description": "Create the top toolbar as a DOM-based UI component. It shows tool buttons appropriate to the current editor mode. Each button shows the tool name and keyboard shortcut. The active tool is visually highlighted. Also includes undo/redo buttons and an exit button.",
+    "category": "Editor Extraction",
+    "files": [
+      "src/scenes/LevelBuilderScene.ts",
+      "plans/plan.md"
+    ],
+    "steps": [
+      "Read src/scenes/LevelBuilderScene.ts buildUI() toolbar section to understand current tool button rendering",
+      "Create src/editor/EditorToolbar.ts",
+      "Constructor creates toolbar container div (fixed top, horizontal layout, dark theme)",
+      "Add setMode('tileset' | 'gameEditor') to switch which tools are shown",
+      "Tileset tools: Paint (B), Eraser (E), Move (M) — styled buttons with shortcut labels",
+      "Game Editor tools: Select (S), Move (M) — styled buttons with shortcut labels",
+      "Add setActiveTool(tool: string) to highlight the active tool button",
+      "Add undo/redo buttons (always visible, disabled state based on stack emptiness)",
+      "Add exit button (always visible, top-right)",
+      "Callback props: onToolSelected, onUndo, onRedo, onExit",
+      "Add show()/hide()/destroy() methods",
+      "Verify compilation: npx tsc --noEmit"
+    ]
+  },
+  {
+    "id": 12,
+    "name": "Create GameEditorController",
+    "status": "pending",
+    "passes": 0,
+    "Definition of Done": "src/editor/GameEditorController.ts exists with click-to-select (hit testing game objects), drag-to-move (grid-snapped with undo), delete (Del key with undo), duplicate (Ctrl+D with offset), and place-from-prefab functionality. Selection wires to DevPanel via callback. File compiles without errors.",
+    "description": "Create the controller for Game Editor mode. Handles selecting game object instances in the scene via click hit-testing, dragging them to new positions (grid-snapped), deleting with undo support, duplicating with offset, and placing new instances from the prefab palette. Selection changes trigger a callback to wire the selected object's fields to the DevPanel.",
+    "category": "Game Editor",
+    "files": [
+      "src/gameObject/gameObjectState.ts",
+      "src/gameObject/GameObject.ts",
+      "src/gameObject/PlayerGameObject.ts",
+      "src/gameObject/TileGameObject.ts",
+      "plans/plan.md"
+    ],
+    "steps": [
+      "Read src/gameObject/gameObjectState.ts for instance management API",
+      "Read src/gameObject/GameObject.ts for the abstract class interface",
+      "Create src/editor/GameEditorController.ts",
+      "Define callback interface: onSelectionChanged(gameObject: GameObject | null), onUndoStateChanged(canUndo, canRedo)",
+      "Constructor takes: scene (Phaser.Scene), callbacks object",
+      "Implement click-to-select: on pointerdown, get world position, hit-test all game object instances (check bounds around x,y), select nearest match",
+      "Implement selection highlight: create a colored outline rectangle (Phaser.GameObjects.Rectangle) around selected object, update position on drag",
+      "Implement drag-to-move: on pointerdown on selected object, enter drag mode; pointermove updates position (grid-snapped to 32px); pointerup commits with undo action",
+      "Implement delete: Del key removes selected instance from gameObjectState, pushes undo action to restore it",
+      "Implement duplicate: Ctrl+D creates new instance with same prefab, offset by one grid cell (32px right), pushes undo action",
+      "Implement place-from-prefab: placePrefab(prefabId, x, y) creates instance in gameObjectState, creates scene representation, selects it",
+      "Add undo/redo stack (same pattern as TilesetEditorController)",
+      "Add activate()/deactivate() for input registration",
+      "Add update() for per-frame logic",
+      "Add destroy() for cleanup",
+      "Verify compilation: npx tsc --noEmit"
+    ]
+  },
+  {
+    "id": 13,
+    "name": "Create EditorOverlay Orchestrator",
+    "status": "pending",
+    "passes": 0,
+    "Definition of Done": "src/editor/EditorOverlay.ts exists as a plain TypeScript class (not a Phaser Scene) that orchestrates all editor components. open() pauses physics and shows editor UI, close() resumes physics, toggle() switches, setMode() switches between tileset and game editor controllers. Dim overlay toggleable via hotkey. Camera panning via WASD. File compiles without errors.",
+    "description": "Create the main orchestrator that composes TilesetEditorController, GameEditorController, EditorLeftPanel, EditorToolbar, and DevPanel. This is a plain TypeScript class instantiated by GameScene (not a Phaser Scene). It manages the editor lifecycle: opening (pause physics, dim overlay, show UI), closing (resume physics, cleanup), mode switching, and routing input/undo to the active controller.",
+    "category": "Overlay & Integration",
+    "files": [
+      "src/editor/TilesetEditorController.ts",
+      "src/editor/GameEditorController.ts",
+      "src/editor/EditorLeftPanel.ts",
+      "src/editor/EditorToolbar.ts",
+      "src/debug/DevPanel.ts",
+      "src/scenes/GameScene.ts",
+      "plans/plan.md"
+    ],
+    "steps": [
+      "Read all editor component files to understand their APIs",
+      "Read src/scenes/GameScene.ts to understand current editor launch pattern",
+      "Create src/editor/EditorOverlay.ts",
+      "Constructor takes: scene (Phaser.Scene), devPanel (DevPanel)",
+      "Implement open(): pause arcade physics, zero player velocity, create dim overlay (Phaser.GameObjects.Rectangle at depth 9998, semi-transparent black alpha 0.4), instantiate and show all UI components, register keyboard input, stop camera follow",
+      "Implement close(): resume arcade physics, destroy dim overlay, destroy/hide all UI components, unregister input, rebuild tiles if changed (call scene method), resume camera follow on player",
+      "Implement toggle(): open if closed, close if open",
+      "Implement setMode('tileset' | 'gameEditor'): deactivate current controller, activate new one, update left panel and toolbar mode",
+      "Add dim toggle hotkey (e.g., Tab): toggles dim overlay alpha between 0.4 and 0",
+      "Route camera panning: WASD moves scene.cameras.main when overlay is open",
+      "Route undo/redo (Ctrl+Z / Ctrl+Shift+Z) to active controller's undo/redo methods",
+      "Wire selection: when GameEditorController selects an object, call devPanel.setTarget() with that object's fields; when deselected, call devPanel.clearTarget()",
+      "Wire TilesetEditorController selection: when tile selected in tileset mode, update DevPanel if applicable",
+      "Add update(dt) method: forward to active controller's update(), forward to devPanel.update()",
+      "Add isOpen getter",
+      "Verify compilation: npx tsc --noEmit"
+    ]
+  },
+  {
+    "id": 14,
+    "name": "Rewire GameScene to Use EditorOverlay",
+    "status": "pending",
+    "passes": 0,
+    "Definition of Done": "GameScene creates EditorOverlay in create(), registers player as PlayerGameObject, opens overlay via ESC/F3 instead of launching LevelBuilderScene. WAKE event handler removed. update() routes to overlay when active. Game compiles and runs — pressing ESC opens the editor overlay on top of the game world.",
+    "description": "Modify GameScene to use the new EditorOverlay instead of launching LevelBuilderScene as a separate scene. The DevPanel is now owned/managed through the overlay. The player is registered as a PlayerGameObject in the gameObjectState. The overlay is toggled via ESC/F3 keyboard shortcuts.",
+    "category": "Overlay & Integration",
+    "files": [
+      "src/scenes/GameScene.ts",
+      "src/editor/EditorOverlay.ts",
+      "src/gameObject/gameObjectState.ts",
+      "src/gameObject/PlayerGameObject.ts",
+      "src/debug/DevPanel.ts",
+      "src/player/PlayerController.ts",
+      "plans/plan.md"
+    ],
+    "steps": [
+      "Read src/scenes/GameScene.ts fully",
+      "Add imports for EditorOverlay, PlayerGameObject, gameObjectState functions",
+      "In create(), after building level and player: create PlayerGameObject wrapping the player, register it in gameObjectState",
+      "In create(), create DevPanel with new constructor signature (no player param, just callbacks and options)",
+      "In create(), create EditorOverlay passing scene and devPanel",
+      "After overlay creation, call devPanel.setTarget() with player's fields (so DevPanel shows player fields by default when opened)",
+      "Replace openLevelBuilder() method: instead of scene.sleep/scene.launch, call this.editorOverlay.toggle()",
+      "Update keyboard shortcut handlers (ESC, F3) to call editorOverlay.toggle()",
+      "Remove the WAKE event listener (no longer sleeping/waking scenes)",
+      "Remove the scene.sleep/scene.launch LevelBuilder pattern entirely",
+      "In update(): if editorOverlay.isOpen, call editorOverlay.update(dt) and skip player.update(); otherwise run normal game update",
+      "Keep F2 (collider toggle), R (respawn), F4 (sprite editor) shortcuts unchanged",
+      "Verify compilation: npx tsc --noEmit",
+      "Test: run game, press ESC — overlay should open on top of game world"
+    ]
+  },
+  {
+    "id": 15,
+    "name": "Remove LevelBuilderScene",
+    "status": "pending",
+    "passes": 0,
+    "Definition of Done": "LevelBuilderScene.ts is deleted. main.ts no longer includes it in the scene array. All references to LevelBuilderScene are removed. Game compiles and runs without errors.",
+    "description": "Clean up the old LevelBuilderScene now that all its functionality has been extracted into the new editor components. Remove it from the Phaser scene array in main.ts and delete the file. Verify no remaining imports or references exist.",
+    "category": "Overlay & Integration",
+    "files": [
+      "src/main.ts",
+      "src/scenes/LevelBuilderScene.ts",
+      "src/scenes/GameScene.ts"
+    ],
+    "steps": [
+      "Read src/main.ts to find the scene array",
+      "Remove LevelBuilderScene from the scene array in main.ts",
+      "Remove the LevelBuilderScene import from main.ts",
+      "Search the entire codebase for any remaining references to 'LevelBuilderScene' or 'LevelBuilder' scene key",
+      "Remove any found references (there should be none after Task 14)",
+      "Delete src/scenes/LevelBuilderScene.ts",
+      "Verify compilation: npx tsc --noEmit",
+      "Test: run game, verify no console errors about missing scene"
+    ]
+  },
+  {
+    "id": 16,
+    "name": "Fix Paint Auto-Switch and Eraser Highlight",
+    "status": "pending",
+    "passes": 0,
+    "Definition of Done": "Selecting a tile in the asset grid auto-switches tool to 'paint' (even if eraser was active). Eraser mode shows a red-tinted border rectangle highlighting the current grid cell under the cursor. Both behaviors work in the tileset editor mode.",
+    "description": "Two bug fixes for the tileset editor: (1) When the user selects a tile from the asset grid while in eraser mode, the tool should automatically switch to paint mode. (2) When the eraser tool is active, a visual indicator (red-tinted border rectangle) should highlight the grid cell under the cursor, so the user can see exactly which cell will be erased.",
+    "category": "Bug Fixes",
+    "files": [
+      "src/editor/TilesetEditorController.ts",
+      "plans/plan.md"
+    ],
+    "steps": [
+      "Read src/editor/TilesetEditorController.ts to find selectAsset() method",
+      "In selectAsset(), add: if current tool is 'eraser', call setTool('paint') — auto-switch on tile select",
+      "Also ensure selectAsset() always calls setTool('paint') regardless of current tool (per plan: 'always sets tool to paint')",
+      "Create an eraserPreview property: Phaser.GameObjects.Rectangle with red-tinted border (stroke only, no fill, e.g., 0xff4444)",
+      "In update() or pointermove handler: when activeTool is 'eraser', update eraserPreview position to getSnappedPoint() of current cursor",
+      "Show eraserPreview only when tool is 'eraser', hide when switching to other tools",
+      "Set eraserPreview depth high so it renders above tiles",
+      "Clean up eraserPreview in destroy()",
+      "Test: select eraser, move cursor → red highlight follows grid; select a tile from palette → switches back to paint"
+    ]
+  }
+]

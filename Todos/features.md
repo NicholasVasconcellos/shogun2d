@@ -71,6 +71,17 @@ steps:
 "verify blablbl"
 "verify kadlfj"
 
-There is also a progress.txt where upon  working on tasks agents will list what was done and / or any relevant notes to keep track.
+There is also a progress.txt where upon  working on tasks agents will list what was done and / or any relevant notes to keep track. So each agent will have access to the task, the plan, and the listed files
 
  
+
+ ## Game Features
+
+
+ Washe dash + shooting tech (when switching direction add wind effect to floor)
+
+ short hop / long hop (depending on lenght of press)
+
+ fast fall (hold a or d-click down)
+
+ Allow real time placement of objects with mouse
