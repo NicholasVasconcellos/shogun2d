@@ -3,3 +3,4 @@
 # Format: [Task #] — Date — Status — Notes
 # ──────────────────────────────────────────────────
 2026-03-23 | Task #1: Create GameObject Base System | Created src/gameObject/GameObject.ts with SerializedField (extended with fieldType discriminator, optional min/max/step), PrefabDefinition interface, and abstract GameObject class | Next: Task #2 — Update PlayerController to import from new module
+2026-03-23 | Task #2: Update PlayerController SerializedField Import | Removed SerializedField interface from PlayerController, added import + re-export from gameObject/GameObject, added fieldType: 'number' to all 22 fields in getSerializedFields(), fixed DevPanel type narrowing for value/step | Next: Task #3 — Create Game Object State Store

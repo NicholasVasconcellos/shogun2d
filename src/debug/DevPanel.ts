@@ -267,7 +267,7 @@ export class DevPanel {
     });
 
     const valDisplay = document.createElement('span');
-    valDisplay.textContent = this.formatValue(field.value, field.step);
+    valDisplay.textContent = this.formatValue(field.value as number, field.step ?? 1);
     valDisplay.style.color = '#7fdbca';
     valDisplay.style.textAlign = 'right';
     valDisplay.style.fontSize = '11px';
@@ -275,7 +275,7 @@ export class DevPanel {
     slider.addEventListener('input', () => {
       const v = parseFloat(slider.value);
       this.player.setConfigValue(field.key, v);
-      valDisplay.textContent = this.formatValue(v, field.step);
+      valDisplay.textContent = this.formatValue(v, field.step ?? 1);
     });
 
     this.inputMap.set(field.key, slider);
@@ -332,11 +332,11 @@ export class DevPanel {
     defaults.sprite.destroy();
 
     for (const f of defaultFields) {
-      this.player.setConfigValue(f.key, f.value);
+      this.player.setConfigValue(f.key, f.value as number);
       const slider = this.inputMap.get(f.key);
       const valDisplay = this.valueMap.get(f.key);
       if (slider) slider.value = String(f.value);
-      if (valDisplay) valDisplay.textContent = this.formatValue(f.value, f.step);
+      if (valDisplay) valDisplay.textContent = this.formatValue(f.value as number, f.step ?? 1);
     }
   }
 

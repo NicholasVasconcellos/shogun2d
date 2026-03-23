@@ -24,8 +24,8 @@
   {
     "id": 2,
     "name": "Update PlayerController SerializedField Import",
-    "status": "pending",
-    "passes": 0,
+    "status": "done",
+    "passes": 1,
     "Definition of Done": "PlayerController imports SerializedField from src/gameObject/GameObject.ts, re-exports it for backward compatibility, and all fields returned by getSerializedFields() include fieldType: 'number'. File compiles without errors.",
     "description": "Migrate the SerializedField interface out of PlayerController and into the new GameObject module. PlayerController should import from the new canonical location and re-export for any existing consumers. Every field in getSerializedFields() must include the new fieldType property set to 'number' (since all PlayerController fields are numeric).",
     "category": "GameObject System",

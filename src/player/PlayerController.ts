@@ -1,16 +1,8 @@
 import Phaser from 'phaser';
 import { getColliderConfig } from './colliderState';
+import { SerializedField } from '../gameObject/GameObject';
 
-/** Serialized field descriptor for the dev panel */
-export interface SerializedField {
-  key: string;
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  step: number;
-  category: string;
-}
+export type { SerializedField } from '../gameObject/GameObject';
 
 /** All tuneable movement parameters */
 export interface MovementConfig {
@@ -220,33 +212,33 @@ export class PlayerController {
   /** Returns all serialized fields for the dev panel */
   getSerializedFields(): SerializedField[] {
     return [
-      { key: 'moveSpeed', label: 'Move Speed', value: this.config.moveSpeed, min: 50, max: 500, step: 10, category: 'Horizontal' },
-      { key: 'runMultiplier', label: 'Run Multiplier', value: this.config.runMultiplier, min: 1, max: 3, step: 0.1, category: 'Horizontal' },
-      { key: 'acceleration', label: 'Acceleration', value: this.config.acceleration, min: 100, max: 3000, step: 50, category: 'Horizontal' },
-      { key: 'deceleration', label: 'Deceleration', value: this.config.deceleration, min: 100, max: 3000, step: 50, category: 'Horizontal' },
-      { key: 'airAcceleration', label: 'Air Accel', value: this.config.airAcceleration, min: 100, max: 2000, step: 50, category: 'Horizontal' },
-      { key: 'airDeceleration', label: 'Air Decel', value: this.config.airDeceleration, min: 100, max: 2000, step: 50, category: 'Horizontal' },
+      { key: 'moveSpeed', label: 'Move Speed', value: this.config.moveSpeed, fieldType: 'number', min: 50, max: 500, step: 10, category: 'Horizontal' },
+      { key: 'runMultiplier', label: 'Run Multiplier', value: this.config.runMultiplier, fieldType: 'number', min: 1, max: 3, step: 0.1, category: 'Horizontal' },
+      { key: 'acceleration', label: 'Acceleration', value: this.config.acceleration, fieldType: 'number', min: 100, max: 3000, step: 50, category: 'Horizontal' },
+      { key: 'deceleration', label: 'Deceleration', value: this.config.deceleration, fieldType: 'number', min: 100, max: 3000, step: 50, category: 'Horizontal' },
+      { key: 'airAcceleration', label: 'Air Accel', value: this.config.airAcceleration, fieldType: 'number', min: 100, max: 2000, step: 50, category: 'Horizontal' },
+      { key: 'airDeceleration', label: 'Air Decel', value: this.config.airDeceleration, fieldType: 'number', min: 100, max: 2000, step: 50, category: 'Horizontal' },
 
-      { key: 'jumpForce', label: 'Jump Force', value: this.config.jumpForce, min: 100, max: 800, step: 10, category: 'Jump' },
-      { key: 'jumpCutMultiplier', label: 'Jump Cut Mult', value: this.config.jumpCutMultiplier, min: 0.1, max: 1, step: 0.05, category: 'Jump' },
-      { key: 'coyoteTime', label: 'Coyote Time (ms)', value: this.config.coyoteTime, min: 0, max: 300, step: 10, category: 'Jump' },
-      { key: 'jumpBufferTime', label: 'Jump Buffer (ms)', value: this.config.jumpBufferTime, min: 0, max: 300, step: 10, category: 'Jump' },
-      { key: 'maxFallSpeed', label: 'Max Fall Speed', value: this.config.maxFallSpeed, min: 100, max: 1000, step: 10, category: 'Jump' },
-      { key: 'fallMultiplier', label: 'Fall Multiplier', value: this.config.fallMultiplier, min: 1, max: 4, step: 0.1, category: 'Jump' },
+      { key: 'jumpForce', label: 'Jump Force', value: this.config.jumpForce, fieldType: 'number', min: 100, max: 800, step: 10, category: 'Jump' },
+      { key: 'jumpCutMultiplier', label: 'Jump Cut Mult', value: this.config.jumpCutMultiplier, fieldType: 'number', min: 0.1, max: 1, step: 0.05, category: 'Jump' },
+      { key: 'coyoteTime', label: 'Coyote Time (ms)', value: this.config.coyoteTime, fieldType: 'number', min: 0, max: 300, step: 10, category: 'Jump' },
+      { key: 'jumpBufferTime', label: 'Jump Buffer (ms)', value: this.config.jumpBufferTime, fieldType: 'number', min: 0, max: 300, step: 10, category: 'Jump' },
+      { key: 'maxFallSpeed', label: 'Max Fall Speed', value: this.config.maxFallSpeed, fieldType: 'number', min: 100, max: 1000, step: 10, category: 'Jump' },
+      { key: 'fallMultiplier', label: 'Fall Multiplier', value: this.config.fallMultiplier, fieldType: 'number', min: 1, max: 4, step: 0.1, category: 'Jump' },
 
-      { key: 'wallSlideSpeed', label: 'Wall Slide Speed', value: this.config.wallSlideSpeed, min: 10, max: 200, step: 5, category: 'Wall' },
-      { key: 'wallJumpForce', label: 'Wall Jump Force', value: this.config.wallJumpForce, min: 100, max: 600, step: 10, category: 'Wall' },
-      { key: 'wallJumpHorizontalForce', label: 'Wall Jump H-Force', value: this.config.wallJumpHorizontalForce, min: 50, max: 500, step: 10, category: 'Wall' },
-      { key: 'wallJumpLockTime', label: 'Wall Jump Lock (ms)', value: this.config.wallJumpLockTime, min: 50, max: 500, step: 10, category: 'Wall' },
+      { key: 'wallSlideSpeed', label: 'Wall Slide Speed', value: this.config.wallSlideSpeed, fieldType: 'number', min: 10, max: 200, step: 5, category: 'Wall' },
+      { key: 'wallJumpForce', label: 'Wall Jump Force', value: this.config.wallJumpForce, fieldType: 'number', min: 100, max: 600, step: 10, category: 'Wall' },
+      { key: 'wallJumpHorizontalForce', label: 'Wall Jump H-Force', value: this.config.wallJumpHorizontalForce, fieldType: 'number', min: 50, max: 500, step: 10, category: 'Wall' },
+      { key: 'wallJumpLockTime', label: 'Wall Jump Lock (ms)', value: this.config.wallJumpLockTime, fieldType: 'number', min: 50, max: 500, step: 10, category: 'Wall' },
 
-      { key: 'dashSpeed', label: 'Dash Speed', value: this.config.dashSpeed, min: 100, max: 800, step: 10, category: 'Dash' },
-      { key: 'dashDuration', label: 'Dash Duration (ms)', value: this.config.dashDuration, min: 50, max: 500, step: 10, category: 'Dash' },
-      { key: 'dashCooldown', label: 'Dash Cooldown (ms)', value: this.config.dashCooldown, min: 100, max: 2000, step: 50, category: 'Dash' },
+      { key: 'dashSpeed', label: 'Dash Speed', value: this.config.dashSpeed, fieldType: 'number', min: 100, max: 800, step: 10, category: 'Dash' },
+      { key: 'dashDuration', label: 'Dash Duration (ms)', value: this.config.dashDuration, fieldType: 'number', min: 50, max: 500, step: 10, category: 'Dash' },
+      { key: 'dashCooldown', label: 'Dash Cooldown (ms)', value: this.config.dashCooldown, fieldType: 'number', min: 100, max: 2000, step: 50, category: 'Dash' },
 
-      { key: 'gravityScale', label: 'Gravity Scale', value: this.config.gravityScale, min: 0.1, max: 3, step: 0.1, category: 'Physics' },
+      { key: 'gravityScale', label: 'Gravity Scale', value: this.config.gravityScale, fieldType: 'number', min: 0.1, max: 3, step: 0.1, category: 'Physics' },
 
-      { key: 'spawnX', label: 'Spawn X', value: this.config.spawnX, min: 0, max: 3200, step: 32, category: 'Spawn' },
-      { key: 'spawnY', label: 'Spawn Y', value: this.config.spawnY, min: 0, max: 960, step: 32, category: 'Spawn' },
+      { key: 'spawnX', label: 'Spawn X', value: this.config.spawnX, fieldType: 'number', min: 0, max: 3200, step: 32, category: 'Spawn' },
+      { key: 'spawnY', label: 'Spawn Y', value: this.config.spawnY, fieldType: 'number', min: 0, max: 960, step: 32, category: 'Spawn' },
     ];
   }
 
