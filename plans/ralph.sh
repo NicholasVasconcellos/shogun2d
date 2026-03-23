@@ -17,7 +17,7 @@ touch progress.txt
 for ((i=1; i<=MAX_ITERATIONS; i++)); do
   echo "=== Iteration $i / $MAX_ITERATIONS ==="
 
-  result=$(claude --print --verbose --permission-mode acceptEdits -p \
+  result=$(claude --print --verbose --dangerously-skip-permissions -p \
     "@plans/tasks.json @progress.txt
 
     You are an autonomous coding agent. Follow these steps exactly:
