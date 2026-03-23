@@ -76,8 +76,8 @@
   {
     "id": 4,
     "name": "Create PlayerGameObject",
-    "status": "pending",
-    "passes": 0,
+    "status": "done",
+    "passes": 1,
     "Definition of Done": "src/gameObject/PlayerGameObject.ts exists, extends GameObject, correctly delegates getSerializedFields() to PlayerController.getSerializedFields() and setFieldValue() to PlayerController.setConfigValue(). File compiles without errors.",
     "description": "Create a concrete GameObject subclass that wraps PlayerController. This bridges the existing PlayerController into the new GameObject system. It delegates field access to the PlayerController instance and manages the player's scene representation (the PlayerController sprite). The spawn position (x, y) maps to the player's spawn config values.",
     "category": "GameObject System",
