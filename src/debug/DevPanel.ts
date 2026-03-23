@@ -41,6 +41,9 @@ export class DevPanel {
   // Content wrapper for toggle collapse
   private contentWrapper: HTMLDivElement;
 
+  // Collapsed state per category (persists across setTarget calls)
+  private collapsedCategories: Set<string> = new Set();
+
   constructor(
     openLevelBuilder: () => void,
     openSpriteEditor: () => void,
@@ -211,10 +214,10 @@ export class DevPanel {
     // Show/hide runtime section
     this.runtimeSection.style.display = options?.playerUpdate ? '' : 'none';
 
-    // Render field sections by category
+    // Render field sections by category (collapsible)
     const categories = [...new Set(fields.map(f => f.category))];
     for (const cat of categories) {
-      const section = this.createSection(cat, this.fieldContainer);
+      const section = this.createSection(cat, this.fieldContainer, true);
       const catFields = fields.filter(f => f.category === cat);
       for (const field of catFields) {
         this.createFieldRow(section, field);
@@ -260,12 +263,13 @@ export class DevPanel {
     this.fieldContainer.appendChild(placeholder);
   }
 
-  private createSection(title: string, parent: HTMLElement): HTMLDivElement {
+  private createSection(title: string, parent: HTMLElement, collapsible = false): HTMLDivElement {
     const section = document.createElement('div');
     section.style.marginBottom = '6px';
 
     const label = document.createElement('div');
-    label.textContent = title.toUpperCase();
+    const isCollapsed = collapsible && this.collapsedCategories.has(title);
+    label.textContent = (collapsible ? (isCollapsed ? '\u25b6 ' : '\u25bc ') : '') + title.toUpperCase();
     Object.assign(label.style, {
       color: '#e85d04',
       fontSize: '10px',
@@ -275,10 +279,32 @@ export class DevPanel {
       marginBottom: '4px',
       borderBottom: '1px solid #333',
       paddingBottom: '2px',
+      cursor: collapsible ? 'pointer' : 'default',
     });
+
+    const content = document.createElement('div');
+    if (isCollapsed) {
+      content.style.display = 'none';
+    }
+
+    if (collapsible) {
+      label.addEventListener('click', () => {
+        const nowCollapsed = content.style.display === 'none';
+        content.style.display = nowCollapsed ? '' : 'none';
+        if (nowCollapsed) {
+          this.collapsedCategories.delete(title);
+          label.textContent = '\u25bc ' + title.toUpperCase();
+        } else {
+          this.collapsedCategories.add(title);
+          label.textContent = '\u25b6 ' + title.toUpperCase();
+        }
+      });
+    }
+
     section.appendChild(label);
+    section.appendChild(content);
     parent.appendChild(section);
-    return section;
+    return content;
   }
 
   private createInfoLine(parent: HTMLDivElement, label: string): HTMLSpanElement {

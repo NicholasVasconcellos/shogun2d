@@ -189,8 +189,8 @@
   {
     "id": 8,
     "name": "DevPanel Conditional Runtime Section",
-    "status": "pending",
-    "passes": 0,
+    "status": "done",
+    "passes": 1,
     "Definition of Done": "Runtime info (FPS, Position, Velocity, State) is shown only when a PlayerGameObject is the active target. When a non-player object is selected or nothing is selected, runtime section is hidden. Field categories are collapsible.",
     "description": "Make the runtime information section of DevPanel context-sensitive. It should only display when the selected target is a player (detected via a flag or type check). Also make field category sections collapsible with click-to-toggle headers.",
     "category": "DevPanel Refactor",
