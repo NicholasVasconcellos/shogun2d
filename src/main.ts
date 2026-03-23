@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import { BootScene } from './scenes/BootScene';
 import { GameScene } from './scenes/GameScene';
-import { LevelBuilderScene } from './scenes/LevelBuilderScene';
 import { SpriteEditorScene } from './scenes/SpriteEditorScene';
 
 const config: Phaser.Types.Core.GameConfig = {
@@ -21,7 +20,7 @@ const config: Phaser.Types.Core.GameConfig = {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: [BootScene, GameScene, LevelBuilderScene, SpriteEditorScene],
+  scene: [BootScene, GameScene, SpriteEditorScene],
   backgroundColor: '#1a1a2e',
 };
 

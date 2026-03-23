@@ -415,8 +415,8 @@
   {
     "id": 15,
     "name": "Remove LevelBuilderScene",
-    "status": "pending",
-    "passes": 0,
+    "status": "done",
+    "passes": 1,
     "Definition of Done": "LevelBuilderScene.ts is deleted. main.ts no longer includes it in the scene array. All references to LevelBuilderScene are removed. Game compiles and runs without errors.",
     "description": "Clean up the old LevelBuilderScene now that all its functionality has been extracted into the new editor components. Remove it from the Phaser scene array in main.ts and delete the file. Verify no remaining imports or references exist.",
     "category": "Overlay & Integration",
