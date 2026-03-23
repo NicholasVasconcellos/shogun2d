@@ -284,8 +284,8 @@
   {
     "id": 11,
     "name": "Create EditorToolbar",
-    "status": "pending",
-    "passes": 0,
+    "status": "done",
+    "passes": 1,
     "Definition of Done": "src/editor/EditorToolbar.ts exists with a DOM-based top toolbar that shows mode-specific tool buttons. Tileset mode: Paint (B), Eraser (E), Move (M). Game Editor mode: Select (S), Move (M). Active tool is visually highlighted. File compiles without errors.",
     "description": "Create the top toolbar as a DOM-based UI component. It shows tool buttons appropriate to the current editor mode. Each button shows the tool name and keyboard shortcut. The active tool is visually highlighted. Also includes undo/redo buttons and an exit button.",
     "category": "Editor Extraction",
