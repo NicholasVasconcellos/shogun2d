@@ -132,8 +132,8 @@
   {
     "id": 6,
     "name": "Refactor DevPanel to Generic Target API",
-    "status": "pending",
-    "passes": 0,
+    "status": "done",
+    "passes": 1,
     "Definition of Done": "DevPanel constructor no longer requires PlayerController. It exposes setTarget(fields, onChange, options?) and clearTarget() methods. When setTarget is called, it renders the provided fields. When clearTarget is called, it shows 'Nothing selected'. Existing functionality (toggle, keyboard shortcut) preserved. File compiles without errors.",
     "description": "Refactor DevPanel from being hardcoded to PlayerController to accepting any set of SerializedFields via a generic API. The constructor should accept only the callback functions (openLevelBuilder, openSpriteEditor) and options. Field rendering is triggered by setTarget() which receives fields, an onChange callback, and optional override info. clearTarget() resets to empty state.",
     "category": "DevPanel Refactor",

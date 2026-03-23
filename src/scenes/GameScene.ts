@@ -40,7 +40,7 @@ export class GameScene extends Phaser.Scene {
 
     // Dev panel
     if (this.devMode) {
-      this.devPanel = new DevPanel(this.player, () => {
+      this.devPanel = new DevPanel(() => {
         this.openLevelBuilder();
       }, () => {
         this.scene.start('SpriteEditor');
@@ -48,6 +48,34 @@ export class GameScene extends Phaser.Scene {
         viewColliders: this.showColliders,
         onViewCollidersChange: (enabled) => this.setColliderVisibility(enabled),
       });
+
+      // Wire player fields to DevPanel
+      this.devPanel.setTarget(
+        this.player.getSerializedFields(),
+        (key, value) => this.player.setConfigValue(key, value as number),
+        {
+          playerUpdate: () => {
+            const body = this.player.sprite.body as Phaser.Physics.Arcade.Body;
+            const fps = Math.round(this.player.scene.game.loop.actualFps);
+            const grounded = body.blocked.down || body.touching.down;
+            const wall = body.blocked.left || body.blocked.right;
+            const states: string[] = [];
+            if (grounded) states.push('GND');
+            if (wall) states.push('WALL');
+            if (body.velocity.y < 0) states.push('JUMP');
+            if (body.velocity.y > 10 && !grounded) states.push('FALL');
+            return {
+              fps,
+              x: Math.round(this.player.sprite.x),
+              y: Math.round(this.player.sprite.y),
+              vx: Math.round(body.velocity.x),
+              vy: Math.round(body.velocity.y),
+              state: states.join(' | '),
+            };
+          },
+        }
+      );
+
       this.physics.world.drawDebug = false;
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
         this.devPanel.destroy();

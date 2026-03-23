@@ -1,22 +1,48 @@
-import { PlayerController, SerializedField } from '../player/PlayerController';
+import { SerializedField } from '../gameObject/GameObject';
+
+export interface DevPanelTargetOptions {
+  isOverridden?: (key: string) => boolean;
+  onResetField?: (key: string) => void;
+  playerUpdate?: () => {
+    fps: number;
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    state: string;
+  };
+}
 
 export class DevPanel {
   private container: HTMLDivElement;
-  private player: PlayerController;
   private openLevelBuilder: () => void;
   private openSpriteEditor: () => void;
-  private fields: SerializedField[] = [];
   private visible = true;
+  private inputMap: Map<string, HTMLInputElement> = new Map();
+  private valueMap: Map<string, HTMLSpanElement> = new Map();
+
+  // Runtime info elements (created once in constructor)
+  private runtimeSection: HTMLDivElement;
   private fpsText: HTMLSpanElement;
   private posText: HTMLSpanElement;
   private velText: HTMLSpanElement;
   private stateText: HTMLSpanElement;
+
+  // View colliders toggle
   private viewCollidersInput?: HTMLInputElement;
-  private inputMap: Map<string, HTMLInputElement> = new Map();
-  private valueMap: Map<string, HTMLSpanElement> = new Map();
+
+  // Content area for fields (rebuilt on setTarget)
+  private fieldContainer: HTMLDivElement;
+
+  // Current target state
+  private currentOnChange: ((key: string, value: unknown) => void) | null = null;
+  private currentTargetOptions: DevPanelTargetOptions | null = null;
+  private currentFields: SerializedField[] = [];
+
+  // Content wrapper for toggle collapse
+  private contentWrapper: HTMLDivElement;
 
   constructor(
-    player: PlayerController,
     openLevelBuilder: () => void,
     openSpriteEditor: () => void,
     options?: {
@@ -24,10 +50,8 @@ export class DevPanel {
       onViewCollidersChange?: (enabled: boolean) => void;
     }
   ) {
-    this.player = player;
     this.openLevelBuilder = openLevelBuilder;
     this.openSpriteEditor = openSpriteEditor;
-    this.fields = player.getSerializedFields();
 
     // Build DOM
     this.container = document.createElement('div');
@@ -128,24 +152,72 @@ export class DevPanel {
     header.appendChild(headerBtns);
     this.container.appendChild(header);
 
-    // Runtime info
-    const infoBlock = this.createSection('Runtime');
-    this.fpsText = this.createInfoLine(infoBlock, 'FPS');
-    this.posText = this.createInfoLine(infoBlock, 'Position');
-    this.velText = this.createInfoLine(infoBlock, 'Velocity');
-    this.stateText = this.createInfoLine(infoBlock, 'State');
+    // Content wrapper (everything below header, collapsible)
+    this.contentWrapper = document.createElement('div');
+    this.container.appendChild(this.contentWrapper);
+
+    // Runtime info (hidden by default, shown when playerUpdate is provided)
+    this.runtimeSection = this.createSection('Runtime', this.contentWrapper);
+    this.fpsText = this.createInfoLine(this.runtimeSection, 'FPS');
+    this.posText = this.createInfoLine(this.runtimeSection, 'Position');
+    this.velText = this.createInfoLine(this.runtimeSection, 'Velocity');
+    this.stateText = this.createInfoLine(this.runtimeSection, 'State');
     this.viewCollidersInput = this.createToggleRow(
-      infoBlock,
+      this.runtimeSection,
       'View Colliders',
       options?.viewColliders ?? false,
       (enabled) => options?.onViewCollidersChange?.(enabled)
     );
+    this.runtimeSection.style.display = 'none';
 
-    // Serialized field sections
-    const categories = [...new Set(this.fields.map(f => f.category))];
+    // Field container (rebuilt on setTarget)
+    this.fieldContainer = document.createElement('div');
+    this.contentWrapper.appendChild(this.fieldContainer);
+
+    // Default: nothing selected
+    this.showPlaceholder();
+
+    document.body.appendChild(this.container);
+
+    // Toggle collapse
+    toggleBtn.addEventListener('click', () => {
+      const isHidden = this.contentWrapper.style.display === 'none';
+      this.contentWrapper.style.display = isHidden ? '' : 'none';
+      toggleBtn.textContent = isHidden ? '[ - ]' : '[ + ]';
+    });
+
+    // Toggle visibility with backtick/F1
+    document.addEventListener('keydown', (e) => {
+      if (e.key === '`' || e.key === 'F1') {
+        e.preventDefault();
+        this.visible = !this.visible;
+        this.container.style.display = this.visible ? '' : 'none';
+      }
+    });
+  }
+
+  setTarget(
+    fields: SerializedField[],
+    onChange: (key: string, value: unknown) => void,
+    options?: DevPanelTargetOptions
+  ): void {
+    this.currentFields = fields;
+    this.currentOnChange = onChange;
+    this.currentTargetOptions = options ?? null;
+    this.inputMap.clear();
+    this.valueMap.clear();
+
+    // Clear field container
+    this.fieldContainer.innerHTML = '';
+
+    // Show/hide runtime section
+    this.runtimeSection.style.display = options?.playerUpdate ? '' : 'none';
+
+    // Render field sections by category
+    const categories = [...new Set(fields.map(f => f.category))];
     for (const cat of categories) {
-      const section = this.createSection(cat);
-      const catFields = this.fields.filter(f => f.category === cat);
+      const section = this.createSection(cat, this.fieldContainer);
+      const catFields = fields.filter(f => f.category === cat);
       for (const field of catFields) {
         this.createFieldRow(section, field);
       }
@@ -165,35 +237,33 @@ export class DevPanel {
       fontSize: '11px',
     });
     resetBtn.addEventListener('click', () => this.resetDefaults());
-    this.container.appendChild(resetBtn);
-
-    document.body.appendChild(this.container);
-
-    // Toggle with backtick key
-    let contentWrapper: HTMLDivElement | null = null;
-    toggleBtn.addEventListener('click', () => {
-      if (!contentWrapper) {
-        contentWrapper = document.createElement('div');
-        while (this.container.children.length > 1) {
-          contentWrapper.appendChild(this.container.children[1]);
-        }
-        this.container.appendChild(contentWrapper);
-      }
-      const isHidden = contentWrapper.style.display === 'none';
-      contentWrapper.style.display = isHidden ? '' : 'none';
-      toggleBtn.textContent = isHidden ? '[ - ]' : '[ + ]';
-    });
-
-    document.addEventListener('keydown', (e) => {
-      if (e.key === '`' || e.key === 'F1') {
-        e.preventDefault();
-        this.visible = !this.visible;
-        this.container.style.display = this.visible ? '' : 'none';
-      }
-    });
+    this.fieldContainer.appendChild(resetBtn);
   }
 
-  private createSection(title: string): HTMLDivElement {
+  clearTarget(): void {
+    this.currentFields = [];
+    this.currentOnChange = null;
+    this.currentTargetOptions = null;
+    this.inputMap.clear();
+    this.valueMap.clear();
+    this.fieldContainer.innerHTML = '';
+    this.runtimeSection.style.display = 'none';
+    this.showPlaceholder();
+  }
+
+  private showPlaceholder(): void {
+    const placeholder = document.createElement('div');
+    Object.assign(placeholder.style, {
+      color: '#666',
+      textAlign: 'center',
+      padding: '24px 8px',
+      fontStyle: 'italic',
+    });
+    placeholder.textContent = 'Nothing selected';
+    this.fieldContainer.appendChild(placeholder);
+  }
+
+  private createSection(title: string, parent: HTMLElement): HTMLDivElement {
     const section = document.createElement('div');
     section.style.marginBottom = '6px';
 
@@ -210,7 +280,7 @@ export class DevPanel {
       paddingBottom: '2px',
     });
     section.appendChild(label);
-    this.container.appendChild(section);
+    parent.appendChild(section);
     return section;
   }
 
@@ -274,7 +344,7 @@ export class DevPanel {
 
     slider.addEventListener('input', () => {
       const v = parseFloat(slider.value);
-      this.player.setConfigValue(field.key, v);
+      this.currentOnChange?.(field.key, v);
       valDisplay.textContent = this.formatValue(v, field.step ?? 1);
     });
 
@@ -327,12 +397,10 @@ export class DevPanel {
   }
 
   resetDefaults(): void {
-    const defaults = new PlayerController(this.player.scene, 0, 0);
-    const defaultFields = defaults.getSerializedFields();
-    defaults.sprite.destroy();
-
-    for (const f of defaultFields) {
-      this.player.setConfigValue(f.key, f.value as number);
+    // Re-render with original field values by calling setTarget again with the stored fields
+    // The caller is responsible for resetting values externally
+    for (const f of this.currentFields) {
+      this.currentOnChange?.(f.key, f.value);
       const slider = this.inputMap.get(f.key);
       const valDisplay = this.valueMap.get(f.key);
       if (slider) slider.value = String(f.value);
@@ -343,22 +411,15 @@ export class DevPanel {
   update(): void {
     if (!this.visible) return;
 
-    const body = this.player.sprite.body as Phaser.Physics.Arcade.Body;
-    const fps = Math.round(this.player.scene.game.loop.actualFps);
+    const playerUpdate = this.currentTargetOptions?.playerUpdate;
+    if (!playerUpdate) return;
 
-    this.fpsText.textContent = `${fps}`;
-    this.fpsText.style.color = fps < 30 ? '#ff6b6b' : fps < 55 ? '#ffd93d' : '#7fdbca';
-    this.posText.textContent = `${Math.round(this.player.sprite.x)}, ${Math.round(this.player.sprite.y)}`;
-    this.velText.textContent = `${Math.round(body.velocity.x)}, ${Math.round(body.velocity.y)}`;
-
-    const grounded = body.blocked.down || body.touching.down;
-    const wall = body.blocked.left || body.blocked.right;
-    const states: string[] = [];
-    if (grounded) states.push('GND');
-    if (wall) states.push('WALL');
-    if (body.velocity.y < 0) states.push('JUMP');
-    if (body.velocity.y > 10 && !grounded) states.push('FALL');
-    this.stateText.textContent = states.join(' | ') || 'AIR';
+    const info = playerUpdate();
+    this.fpsText.textContent = `${info.fps}`;
+    this.fpsText.style.color = info.fps < 30 ? '#ff6b6b' : info.fps < 55 ? '#ffd93d' : '#7fdbca';
+    this.posText.textContent = `${info.x}, ${info.y}`;
+    this.velText.textContent = `${info.vx}, ${info.vy}`;
+    this.stateText.textContent = info.state || 'AIR';
   }
 
   destroy(): void {
