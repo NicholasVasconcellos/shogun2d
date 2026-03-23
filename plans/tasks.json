@@ -213,8 +213,8 @@
   {
     "id": 9,
     "name": "Extract TilesetEditorController",
-    "status": "pending",
-    "passes": 0,
+    "status": "done",
+    "passes": 1,
     "Definition of Done": "src/editor/TilesetEditorController.ts exists containing all tile editing logic extracted from LevelBuilderScene: tile placement, erasure, move tool, grid snapping, undo/redo, pointer input handlers, and placement preview. The controller takes a Phaser.Scene reference and works independently. File compiles without errors.",
     "description": "Extract the core tile editing engine from LevelBuilderScene.ts into a standalone controller class. This is the largest extraction task. The controller manages: active tool state (paint/eraser/move), tile placement and deletion via levelState CRUD, grid snapping, undo/redo stacks, mouse/keyboard input routing, and the placement preview sprite. It emits callbacks for UI updates (selection changed, tool changed, undo state changed).",
     "category": "Editor Extraction",
