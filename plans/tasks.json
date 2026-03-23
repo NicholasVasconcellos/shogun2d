@@ -105,8 +105,8 @@
   {
     "id": 5,
     "name": "Create TileGameObject",
-    "status": "pending",
-    "passes": 0,
+    "status": "done",
+    "passes": 1,
     "Definition of Done": "src/gameObject/TileGameObject.ts exists, extends GameObject, exposes collisionEnabled/colliderWidth/colliderHeight as serialized fields, and reads/writes through levelState CRUD functions. File compiles without errors.",
     "description": "Create a concrete GameObject subclass that wraps PlacedTileData from levelState. This is a thin bridge — tiles remain stored in levelState, and TileGameObject reads/writes through the existing CRUD functions. Exposes minimal editable fields: collisionEnabled (boolean), colliderWidth (number), colliderHeight (number).",
     "category": "GameObject System",
