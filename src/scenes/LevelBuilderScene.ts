@@ -9,7 +9,6 @@ import {
   getLayerById,
   getLayers,
   getLevelTiles,
-  LayerData,
   PlacedTileData,
   restoreLayer,
   restoreLevelTile,
@@ -52,13 +51,12 @@ export class LevelBuilderScene extends Phaser.Scene {
   private cameraKeys?: Record<string, Phaser.Input.Keyboard.Key>;
   private placedAssets: PlacedAsset[] = [];
   private lastDragPlaceKey?: string;
-  private activeTool: 'paint' | 'eraser' = 'paint';
+  private activeTool: 'paint' | 'eraser' | 'move' = 'paint';
   private isPainting = false;
   private paintBatchTileIds: string[] = [];
   private paintBatchReplacedSnapshots: PlacedTileData[] = [];
   private eraseBatchSnapshots: PlacedTileData[] = [];
-  private paintToolBtn!: HTMLButtonElement;
-  private eraserToolBtn!: HTMLButtonElement;
+  private toolBtns!: Record<string, HTMLButtonElement>;
 
   // Layers
   private activeLayerId = 'layer-1';
@@ -127,6 +125,7 @@ export class LevelBuilderScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       this.uiRoot.remove();
       this.assetItems = [];
+      this.game.canvas.style.cursor = 'default';
       if (this.keydownHandler) {
         document.removeEventListener('keydown', this.keydownHandler);
       }
@@ -274,58 +273,65 @@ export class LevelBuilderScene extends Phaser.Scene {
     undoRedoSection.append(this.undoBtn, this.redoBtn);
     sidebar.appendChild(undoRedoSection);
 
-    // Tool buttons (Paint / Eraser)
-    const toolSection = this.el('div', 'px-4 py-2 border-t border-brd/60 flex gap-2');
-
-    this.paintToolBtn = this.el('button', [
-      'flex-1 h-8 rounded font-sans text-xs font-medium',
-      'bg-accent/20 border border-accent text-accent',
-      'hover:bg-accent/30 transition-colors',
-    ].join(' ')) as HTMLButtonElement;
-    this.paintToolBtn.textContent = 'PAINT';
-    this.paintToolBtn.addEventListener('click', () => this.setTool('paint'));
-
-    this.eraserToolBtn = this.el('button', [
-      'flex-1 h-8 rounded font-sans text-xs font-medium',
-      'bg-panel-button border border-brd text-txt-muted',
-      'hover:bg-brd-bright hover:border-brd-bright transition-colors',
-    ].join(' ')) as HTMLButtonElement;
-    this.eraserToolBtn.textContent = 'ERASER';
-    this.eraserToolBtn.addEventListener('click', () => this.setTool('eraser'));
-
-    toolSection.append(this.paintToolBtn, this.eraserToolBtn);
-    sidebar.appendChild(toolSection);
-
     // Action buttons
     const actionsSection = this.el('div', 'px-4 py-2 border-t border-brd/60 flex gap-2');
-
-    const deleteBtn = this.el('button', [
-      'flex-1 h-8 rounded font-sans text-xs font-medium',
-      'bg-danger border border-accent/30 text-accent',
-      'hover:bg-danger/80 hover:border-accent/50 transition-colors',
-    ].join(' ')) as HTMLButtonElement;
-    deleteBtn.textContent = 'DELETE';
-    deleteBtn.addEventListener('click', () => this.deleteSelectedTile());
 
     const exitBtn = this.el('button', [
       'flex-1 h-8 rounded font-sans text-xs font-medium',
       'bg-success-dark border border-success/40 text-success',
       'hover:bg-success/20 hover:border-success/60 transition-colors',
     ].join(' ')) as HTMLButtonElement;
-    exitBtn.textContent = 'EXIT';
+    exitBtn.textContent = 'PLAY';
     exitBtn.addEventListener('click', () => this.exitToGame());
 
-    actionsSection.append(deleteBtn, exitBtn);
+    actionsSection.append(exitBtn);
     sidebar.appendChild(actionsSection);
 
     // Help text
     const helpSection = this.el('div', 'px-4 py-2 border-t border-brd/40');
     const helpText = this.el('p', 'text-[10px] text-txt-muted leading-relaxed');
-    helpText.textContent = 'Click tile to select, click canvas to place. WASD to pan. Click placed tiles to select/drag. DEL to delete. B paint, E eraser. Ctrl+Z undo, Ctrl+Shift+Z redo. ESC to exit.';
+    helpText.textContent = 'WASD pan. DEL delete. B paint, E eraser, M move. Ctrl+Z undo, Ctrl+Shift+Z redo. ESC play.';
     helpSection.appendChild(helpText);
     sidebar.appendChild(helpSection);
 
     this.uiRoot.appendChild(sidebar);
+
+    // Bottom toolbar — centered horizontally, offset to account for sidebar
+    const toolbar = this.el('div', [
+      'pointer-events-auto absolute top-4',
+      'flex items-center gap-1 px-2 py-1.5 rounded-lg',
+      'bg-panel-bg/[0.96] border border-brd backdrop-blur-sm',
+    ].join(' '));
+    toolbar.style.left = 'calc(260px + (100% - 260px) / 2)';
+    toolbar.style.transform = 'translateX(-50%)';
+
+    // SVG icons for each tool
+    const paintSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.37 2.63 14 7l-1.59-1.59a2 2 0 0 0-2.82 0L8 7l9 9 1.59-1.59a2 2 0 0 0 0-2.82L17 10l4.37-4.37a2.12 2.12 0 1 0-3-3Z"/><path d="M9 8c-2 3-4 3.5-7 4l8 10c2-1 6-5 6-7"/><path d="M14.5 17.5 4.5 15"/></svg>';
+    const eraserSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg>';
+    const moveSvg = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/><polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/><line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/></svg>';
+
+    const tools: { name: 'paint' | 'eraser' | 'move'; icon: string; title: string }[] = [
+      { name: 'paint', icon: paintSvg, title: 'Paint (B)' },
+      { name: 'eraser', icon: eraserSvg, title: 'Eraser (E)' },
+      { name: 'move', icon: moveSvg, title: 'Move (M)' },
+    ];
+
+    this.toolBtns = {};
+    for (const tool of tools) {
+      const btn = this.el('button', [
+        'w-9 h-9 flex items-center justify-center rounded transition-colors',
+        tool.name === this.activeTool
+          ? 'bg-accent/20 border border-accent text-accent'
+          : 'bg-panel-button border border-brd text-txt-muted hover:bg-brd-bright hover:border-brd-bright',
+      ].join(' ')) as HTMLButtonElement;
+      btn.innerHTML = tool.icon;
+      btn.title = tool.title;
+      btn.addEventListener('click', () => this.setTool(tool.name));
+      toolbar.appendChild(btn);
+      this.toolBtns[tool.name] = btn;
+    }
+
+    this.uiRoot.appendChild(toolbar);
     document.body.appendChild(this.uiRoot);
   }
 
@@ -481,6 +487,9 @@ export class LevelBuilderScene extends Phaser.Scene {
     this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.E).on('down', () => {
       this.setTool('eraser');
     });
+    this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.M).on('down', () => {
+      this.setTool('move');
+    });
 
     // Undo / Redo shortcuts (Ctrl+Z / Ctrl+Shift+Z, Cmd+Z / Cmd+Shift+Z)
     this.keydownHandler = (e: KeyboardEvent) => {
@@ -502,11 +511,16 @@ export class LevelBuilderScene extends Phaser.Scene {
       cam.scrollY = Phaser.Math.Clamp(cam.scrollY + dy, 0, this.level.WORLD_HEIGHT - cam.height);
     });
 
-    // Click on canvas to place or erase a tile (only if no interactive object was clicked)
+    // Click on canvas to place or erase a tile
     this.input.on(
       'pointerdown',
       (pointer: Phaser.Input.Pointer, currentlyOver: Phaser.GameObjects.GameObject[]) => {
-        if (currentlyOver.length > 0) return;
+        if (this.activeTool === 'move') return;
+        // Ignore clicks that landed on the HTML UI overlay
+        const domTarget = pointer.event?.target as HTMLElement | undefined;
+        if (domTarget && this.uiRoot.contains(domTarget)) return;
+        // In eraser mode, ignore interactive objects so we erase tiles under cursor
+        if (this.activeTool !== 'eraser' && currentlyOver.length > 0) return;
         this.isPainting = true;
         const point = this.getSnappedPoint(pointer);
         this.lastDragPlaceKey = `${point.x},${point.y}`;
@@ -523,6 +537,7 @@ export class LevelBuilderScene extends Phaser.Scene {
 
     // Drag while holding mouse to continuously place or erase tiles
     this.input.on('pointermove', (pointer: Phaser.Input.Pointer) => {
+      if (this.activeTool === 'move') return;
       if (!pointer.isDown || !this.isPainting) return;
       const point = this.getSnappedPoint(pointer);
       const key = `${point.x},${point.y}`;
@@ -728,9 +743,25 @@ export class LevelBuilderScene extends Phaser.Scene {
     };
 
     sprite.setData('placedAsset', placedAsset);
-    this.input.setDraggable(sprite);
+    this.input.setDraggable(sprite, this.activeTool === 'move');
 
-    sprite.on('pointerdown', () => {
+    sprite.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+      if (this.activeTool === 'eraser') {
+        // Start erase batch and erase this tile
+        this.isPainting = true;
+        this.eraseBatchSnapshots = [];
+        const point = this.getSnappedPoint(pointer);
+        this.lastDragPlaceKey = `${point.x},${point.y}`;
+        this.eraseAtPosition(point.x, point.y);
+        return;
+      }
+      if (this.activeTool === 'move') {
+        this.selectedPlacedAsset = placedAsset;
+        this.syncColliderControlsFromPlacedAsset(placedAsset);
+        this.refreshPlacedHighlights();
+        return;
+      }
+      // Paint tool — select tile to sync collider info
       this.selectedPlacedAsset = placedAsset;
       this.syncColliderControlsFromPlacedAsset(placedAsset);
       this.refreshPlacedHighlights();
@@ -805,23 +836,45 @@ export class LevelBuilderScene extends Phaser.Scene {
     this.refreshPlacementPreview();
   }
 
-  private setTool(tool: 'paint' | 'eraser'): void {
+  private setTool(tool: 'paint' | 'eraser' | 'move'): void {
     this.activeTool = tool;
+    const showPreview = tool === 'paint';
+    this.placementPreview?.setVisible(showPreview);
+    this.placementPreviewCollider?.setVisible(showPreview);
+
+    // Set cursor on the game canvas
+    const canvas = this.game.canvas;
     if (tool === 'eraser') {
-      this.placementPreview?.setVisible(false);
-      this.placementPreviewCollider?.setVisible(false);
+      canvas.style.cursor = 'crosshair';
+    } else if (tool === 'move') {
+      canvas.style.cursor = 'grab';
     } else {
-      this.placementPreview?.setVisible(true);
-      this.placementPreviewCollider?.setVisible(true);
+      canvas.style.cursor = 'default';
     }
+
+    // Only allow dragging tiles in move mode
+    for (const pa of this.placedAssets) {
+      if (tool === 'move') {
+        this.input.setDraggable(pa.sprite, true);
+      } else {
+        this.input.setDraggable(pa.sprite, false);
+      }
+    }
+
     this.refreshToolButtons();
   }
 
   private refreshToolButtons(): void {
-    const activeClasses = 'flex-1 h-8 rounded font-sans text-xs font-medium bg-accent/20 border border-accent text-accent hover:bg-accent/30 transition-colors';
-    const inactiveClasses = 'flex-1 h-8 rounded font-sans text-xs font-medium bg-panel-button border border-brd text-txt-muted hover:bg-brd-bright hover:border-brd-bright transition-colors';
-    this.paintToolBtn.className = this.activeTool === 'paint' ? activeClasses : inactiveClasses;
-    this.eraserToolBtn.className = this.activeTool === 'eraser' ? activeClasses : inactiveClasses;
+    if (!this.toolBtns) return;
+    for (const [toolName, btn] of Object.entries(this.toolBtns)) {
+      const isActive = toolName === this.activeTool;
+      btn.className = [
+        'w-9 h-9 flex items-center justify-center rounded transition-colors',
+        isActive
+          ? 'bg-accent/20 border border-accent text-accent'
+          : 'bg-panel-button border border-brd text-txt-muted hover:bg-brd-bright hover:border-brd-bright',
+      ].join(' ');
+    }
   }
 
   private eraseAtPosition(x: number, y: number): void {
@@ -1194,7 +1247,8 @@ export class LevelBuilderScene extends Phaser.Scene {
   }
 
   private exitToGame(): void {
-    this.scene.start('Game');
+    this.scene.stop('LevelBuilder');
+    this.scene.wake('Game');
   }
 
   private getSnappedPoint(pointer: Phaser.Input.Pointer): { x: number; y: number } {

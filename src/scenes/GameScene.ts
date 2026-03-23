@@ -13,6 +13,7 @@ export class GameScene extends Phaser.Scene {
   private showColliderOverlays = false;
   private colliderOverlays: Phaser.GameObjects.Rectangle[] = [];
   private playerColliderOverlay?: Phaser.GameObjects.Rectangle;
+  private tileSprites: Phaser.GameObjects.Image[] = [];
 
   constructor() {
     super({ key: 'Game' });
@@ -53,12 +54,7 @@ export class GameScene extends Phaser.Scene {
     // Dev panel
     if (this.devMode) {
       this.devPanel = new DevPanel(this.player, () => {
-        this.scene.start('LevelBuilder', {
-          playerX: this.player.sprite.x,
-          playerY: this.player.sprite.y,
-          playerFlipX: this.player.sprite.flipX,
-          playerAnim: this.player.sprite.anims.currentAnim?.key
-        });
+        this.openLevelBuilder();
       }, () => {
         this.scene.start('SpriteEditor');
       }, {
@@ -82,16 +78,21 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.input.keyboard?.addKey('F3').on('down', () => {
-      this.scene.start('LevelBuilder', {
-        playerX: this.player.sprite.x,
-        playerY: this.player.sprite.y,
-        playerFlipX: this.player.sprite.flipX,
-        playerAnim: this.player.sprite.anims.currentAnim?.key
-      });
+      this.openLevelBuilder();
+    });
+
+    this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.ESC).on('down', () => {
+      this.openLevelBuilder();
     });
 
     this.input.keyboard?.addKey('F4').on('down', () => {
       this.scene.start('SpriteEditor');
+    });
+
+    // On wake: rebuild tiles (level may have changed in editor), resume physics
+    this.events.on(Phaser.Scenes.Events.WAKE, () => {
+      this.rebuildPlacedTiles();
+      this.physics.resume();
     });
   }
 
@@ -110,6 +111,39 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private openLevelBuilder(): void {
+    this.physics.pause();
+    (this.player.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
+    this.scene.sleep();
+    this.scene.launch('LevelBuilder', {
+      playerX: this.player.sprite.x,
+      playerY: this.player.sprite.y,
+      playerFlipX: this.player.sprite.flipX,
+      playerAnim: this.player.sprite.anims.currentAnim?.key,
+    });
+  }
+
+  private rebuildPlacedTiles(): void {
+    // Destroy old tile sprites and platform physics bodies
+    this.tileSprites.forEach((s) => s.destroy());
+    this.tileSprites = [];
+    this.level.platforms.clear(true, true);
+
+    // Destroy old collider overlays (rebuilt below)
+    this.destroyColliderOverlays();
+    if (this.devMode && this.playerColliderOverlay === undefined) {
+      this.playerColliderOverlay = this.createColliderOverlay(
+        this.player.sprite.x,
+        this.player.sprite.y,
+        this.getPlayerBody().width,
+        this.getPlayerBody().height,
+        this.player.sprite.depth + 1
+      );
+    }
+
+    this.buildPlacedTiles();
+  }
+
   private buildPlacedTiles(): void {
     const layers = getLayers();
     const layerMap = new Map(layers.map((l) => [l.id, l]));
@@ -122,6 +156,7 @@ export class GameScene extends Phaser.Scene {
       const sprite = this.add.image(tile.x, tile.y, asset.texture, asset.frame)
         .setScale(asset.scale)
         .setDepth(layerDepth);
+      this.tileSprites.push(sprite);
 
       // Effective collision = layer collision AND tile collision
       const hasCollision = (layer?.collisionEnabled ?? true) && tile.collisionEnabled;

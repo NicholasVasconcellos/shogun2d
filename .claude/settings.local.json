@@ -11,7 +11,9 @@
       "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:5173/assets/samurai/idle.png)",
       "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:5173/assets/forest/tileset/Tileset.png)",
       "Bash(curl -s -o /dev/null -w \"%{http_code}\" http://localhost:5173/assets/forest/background/1.png)",
-      "Bash(git init:*)"
+      "Bash(git init:*)",
+      "mcp__plugin_context7_context7__resolve-library-id",
+      "mcp__plugin_context7_context7__query-docs"
     ]
   }
 }
