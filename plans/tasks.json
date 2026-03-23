@@ -311,8 +311,8 @@
   {
     "id": 12,
     "name": "Create GameEditorController",
-    "status": "pending",
-    "passes": 0,
+    "status": "done",
+    "passes": 1,
     "Definition of Done": "src/editor/GameEditorController.ts exists with click-to-select (hit testing game objects), drag-to-move (grid-snapped with undo), delete (Del key with undo), duplicate (Ctrl+D with offset), and place-from-prefab functionality. Selection wires to DevPanel via callback. File compiles without errors.",
     "description": "Create the controller for Game Editor mode. Handles selecting game object instances in the scene via click hit-testing, dragging them to new positions (grid-snapped), deleting with undo support, duplicating with offset, and placing new instances from the prefab palette. Selection changes trigger a callback to wire the selected object's fields to the DevPanel.",
     "category": "Game Editor",
