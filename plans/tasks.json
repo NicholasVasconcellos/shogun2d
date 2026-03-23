@@ -345,8 +345,8 @@
   {
     "id": 13,
     "name": "Create EditorOverlay Orchestrator",
-    "status": "pending",
-    "passes": 0,
+    "status": "done",
+    "passes": 1,
     "Definition of Done": "src/editor/EditorOverlay.ts exists as a plain TypeScript class (not a Phaser Scene) that orchestrates all editor components. open() pauses physics and shows editor UI, close() resumes physics, toggle() switches, setMode() switches between tileset and game editor controllers. Dim overlay toggleable via hotkey. Camera panning via WASD. File compiles without errors.",
     "description": "Create the main orchestrator that composes TilesetEditorController, GameEditorController, EditorLeftPanel, EditorToolbar, and DevPanel. This is a plain TypeScript class instantiated by GameScene (not a Phaser Scene). It manages the editor lifecycle: opening (pause physics, dim overlay, show UI), closing (resume physics, cleanup), mode switching, and routing input/undo to the active controller.",
     "category": "Overlay & Integration",
