@@ -2,8 +2,8 @@
   {
     "id": 1,
     "name": "Create GameObject Base System",
-    "status": "pending",
-    "passes": 0,
+    "status": "done",
+    "passes": 1,
     "Definition of Done": "src/gameObject/GameObject.ts exists with exported SerializedField interface (extended with fieldType), PrefabDefinition interface, and abstract GameObject class. File compiles without errors.",
     "description": "Create the foundational GameObject system that all other game objects will extend. The SerializedField interface must be extended from the existing one in PlayerController to add a fieldType discriminator ('number' | 'boolean' | 'string') and make min/max/step optional (only required for number). PrefabDefinition defines a prefab template with id, type, label, icon, defaults, and fieldDescriptors. GameObject is an abstract class with id, prefabId, name, x, y, overrides Map, and abstract methods for field access and scene representation.",
     "category": "GameObject System",
