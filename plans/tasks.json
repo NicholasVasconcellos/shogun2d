@@ -162,8 +162,8 @@
   {
     "id": 7,
     "name": "DevPanel Text Inputs and Override Indicators",
-    "status": "pending",
-    "passes": 0,
+    "status": "done",
+    "passes": 1,
     "Definition of Done": "DevPanel renders text input + arrow buttons (increment/decrement) for number fields instead of sliders. Boolean fields render as checkboxes. Overridden fields show a 3px accent left border and a reset button. All inputs validate on blur/Enter and clamp to min/max.",
     "description": "Replace the slider-based input rendering in DevPanel with text inputs that have increment/decrement arrow buttons. Add visual indicators for overridden fields (colored left border + reset button). This creates a more precise, Unity-style inspector feel.",
     "category": "DevPanel Refactor",

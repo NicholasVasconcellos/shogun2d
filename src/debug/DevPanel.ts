@@ -19,7 +19,6 @@ export class DevPanel {
   private openSpriteEditor: () => void;
   private visible = true;
   private inputMap: Map<string, HTMLInputElement> = new Map();
-  private valueMap: Map<string, HTMLSpanElement> = new Map();
 
   // Runtime info elements (created once in constructor)
   private runtimeSection: HTMLDivElement;
@@ -205,7 +204,6 @@ export class DevPanel {
     this.currentOnChange = onChange;
     this.currentTargetOptions = options ?? null;
     this.inputMap.clear();
-    this.valueMap.clear();
 
     // Clear field container
     this.fieldContainer.innerHTML = '';
@@ -245,7 +243,6 @@ export class DevPanel {
     this.currentOnChange = null;
     this.currentTargetOptions = null;
     this.inputMap.clear();
-    this.valueMap.clear();
     this.fieldContainer.innerHTML = '';
     this.runtimeSection.style.display = 'none';
     this.showPlaceholder();
@@ -307,54 +304,248 @@ export class DevPanel {
   }
 
   private createFieldRow(parent: HTMLDivElement, field: SerializedField): void {
+    if (field.fieldType === 'boolean') {
+      this.createBooleanFieldRow(parent, field);
+      return;
+    }
+    if (field.fieldType === 'string') {
+      this.createStringFieldRow(parent, field);
+      return;
+    }
+    this.createNumberFieldRow(parent, field);
+  }
+
+  private createOverrideRow(parent: HTMLDivElement, field: SerializedField): HTMLDivElement {
     const row = document.createElement('div');
+    const isOverridden = this.currentTargetOptions?.isOverridden?.(field.key) ?? false;
     Object.assign(row.style, {
-      display: 'grid',
-      gridTemplateColumns: '1fr 60px 40px',
-      gap: '4px',
+      display: 'flex',
       alignItems: 'center',
       padding: '2px 0',
+      borderLeft: isOverridden ? '3px solid #4fc3f7' : '3px solid transparent',
+      paddingLeft: '4px',
+      gap: '4px',
     });
+
+    if (isOverridden && this.currentTargetOptions?.onResetField) {
+      const resetBtn = document.createElement('button');
+      resetBtn.textContent = '\u00d7';
+      Object.assign(resetBtn.style, {
+        background: 'none',
+        border: '1px solid #4fc3f7',
+        color: '#4fc3f7',
+        cursor: 'pointer',
+        fontSize: '10px',
+        padding: '0 3px',
+        lineHeight: '14px',
+        borderRadius: '2px',
+        flexShrink: '0',
+      });
+      resetBtn.addEventListener('click', () => {
+        this.currentTargetOptions?.onResetField?.(field.key);
+      });
+      row.appendChild(resetBtn);
+    }
+
+    parent.appendChild(row);
+    return row;
+  }
+
+  private createNumberFieldRow(parent: HTMLDivElement, field: SerializedField): void {
+    const row = this.createOverrideRow(parent, field);
+    row.style.display = 'flex';
+    row.style.justifyContent = 'space-between';
 
     const label = document.createElement('span');
     label.textContent = field.label;
-    label.style.color = '#bbb';
-    label.style.overflow = 'hidden';
-    label.style.textOverflow = 'ellipsis';
-    label.style.whiteSpace = 'nowrap';
+    Object.assign(label.style, {
+      color: '#bbb',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap',
+      flex: '1',
+      minWidth: '0',
+    });
 
-    const slider = document.createElement('input');
-    slider.type = 'range';
-    slider.min = String(field.min);
-    slider.max = String(field.max);
-    slider.step = String(field.step);
-    slider.value = String(field.value);
-    Object.assign(slider.style, {
-      width: '100%',
-      accentColor: '#e85d04',
+    const controls = document.createElement('div');
+    Object.assign(controls.style, {
+      display: 'flex',
+      alignItems: 'center',
+      gap: '2px',
+      flexShrink: '0',
+    });
+
+    const step = field.step ?? 1;
+    const min = field.min ?? -Infinity;
+    const max = field.max ?? Infinity;
+
+    const arrowBtnStyle = {
+      background: '#2a2a3e',
+      border: '1px solid #444',
+      color: '#ccc',
       cursor: 'pointer',
-      height: '14px',
+      fontSize: '11px',
+      padding: '0 5px',
+      lineHeight: '18px',
+      borderRadius: '2px',
+    };
+
+    const decBtn = document.createElement('button');
+    decBtn.textContent = '\u2212';
+    Object.assign(decBtn.style, arrowBtnStyle);
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.value = this.formatValue(field.value as number, step);
+    Object.assign(input.style, {
+      background: '#2a2a3e',
+      border: '1px solid #444',
+      color: '#7fdbca',
+      width: '52px',
+      textAlign: 'center',
+      fontSize: '11px',
+      padding: '1px 2px',
+      borderRadius: '2px',
+      outline: 'none',
+      fontFamily: 'inherit',
     });
 
-    const valDisplay = document.createElement('span');
-    valDisplay.textContent = this.formatValue(field.value as number, field.step ?? 1);
-    valDisplay.style.color = '#7fdbca';
-    valDisplay.style.textAlign = 'right';
-    valDisplay.style.fontSize = '11px';
+    const incBtn = document.createElement('button');
+    incBtn.textContent = '+';
+    Object.assign(incBtn.style, arrowBtnStyle);
 
-    slider.addEventListener('input', () => {
-      const v = parseFloat(slider.value);
-      this.currentOnChange?.(field.key, v);
-      valDisplay.textContent = this.formatValue(v, field.step ?? 1);
+    const clamp = (v: number) => Math.min(max, Math.max(min, v));
+
+    const commitValue = () => {
+      const parsed = parseFloat(input.value);
+      if (isNaN(parsed)) {
+        input.value = this.formatValue(field.value as number, step);
+        return;
+      }
+      const clamped = clamp(parsed);
+      this.currentOnChange?.(field.key, clamped);
+      input.value = this.formatValue(clamped, step);
+    };
+
+    input.addEventListener('blur', commitValue);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commitValue();
+        input.blur();
+      }
+      e.stopPropagation();
+    });
+    input.addEventListener('keyup', (e) => e.stopPropagation());
+    input.addEventListener('keypress', (e) => e.stopPropagation());
+
+    decBtn.addEventListener('click', () => {
+      const cur = parseFloat(input.value) || (field.value as number);
+      const clamped = clamp(cur - step);
+      this.currentOnChange?.(field.key, clamped);
+      input.value = this.formatValue(clamped, step);
     });
 
-    this.inputMap.set(field.key, slider);
-    this.valueMap.set(field.key, valDisplay);
+    incBtn.addEventListener('click', () => {
+      const cur = parseFloat(input.value) || (field.value as number);
+      const clamped = clamp(cur + step);
+      this.currentOnChange?.(field.key, clamped);
+      input.value = this.formatValue(clamped, step);
+    });
+
+    this.inputMap.set(field.key, input);
 
     row.appendChild(label);
-    row.appendChild(slider);
-    row.appendChild(valDisplay);
-    parent.appendChild(row);
+    controls.appendChild(decBtn);
+    controls.appendChild(input);
+    controls.appendChild(incBtn);
+    row.appendChild(controls);
+  }
+
+  private createBooleanFieldRow(parent: HTMLDivElement, field: SerializedField): void {
+    const row = this.createOverrideRow(parent, field);
+    row.style.justifyContent = 'space-between';
+
+    const label = document.createElement('span');
+    label.textContent = field.label;
+    Object.assign(label.style, {
+      color: '#bbb',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap',
+      flex: '1',
+    });
+
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.checked = field.value as boolean;
+    Object.assign(input.style, {
+      accentColor: '#e85d04',
+      cursor: 'pointer',
+      flexShrink: '0',
+    });
+
+    input.addEventListener('change', () => {
+      this.currentOnChange?.(field.key, input.checked);
+    });
+
+    this.inputMap.set(field.key, input);
+
+    row.appendChild(label);
+    row.appendChild(input);
+  }
+
+  private createStringFieldRow(parent: HTMLDivElement, field: SerializedField): void {
+    const row = this.createOverrideRow(parent, field);
+    row.style.justifyContent = 'space-between';
+
+    const label = document.createElement('span');
+    label.textContent = field.label;
+    Object.assign(label.style, {
+      color: '#bbb',
+      overflow: 'hidden',
+      textOverflow: 'ellipsis',
+      whiteSpace: 'nowrap',
+      flex: '1',
+      minWidth: '0',
+    });
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.value = field.value as string;
+    Object.assign(input.style, {
+      background: '#2a2a3e',
+      border: '1px solid #444',
+      color: '#7fdbca',
+      width: '100px',
+      fontSize: '11px',
+      padding: '1px 4px',
+      borderRadius: '2px',
+      outline: 'none',
+      fontFamily: 'inherit',
+      flexShrink: '0',
+    });
+
+    const commitValue = () => {
+      this.currentOnChange?.(field.key, input.value);
+    };
+
+    input.addEventListener('blur', commitValue);
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        commitValue();
+        input.blur();
+      }
+      e.stopPropagation();
+    });
+    input.addEventListener('keyup', (e) => e.stopPropagation());
+    input.addEventListener('keypress', (e) => e.stopPropagation());
+
+    this.inputMap.set(field.key, input);
+
+    row.appendChild(label);
+    row.appendChild(input);
   }
 
   private createToggleRow(
@@ -397,14 +588,17 @@ export class DevPanel {
   }
 
   resetDefaults(): void {
-    // Re-render with original field values by calling setTarget again with the stored fields
-    // The caller is responsible for resetting values externally
     for (const f of this.currentFields) {
       this.currentOnChange?.(f.key, f.value);
-      const slider = this.inputMap.get(f.key);
-      const valDisplay = this.valueMap.get(f.key);
-      if (slider) slider.value = String(f.value);
-      if (valDisplay) valDisplay.textContent = this.formatValue(f.value as number, f.step ?? 1);
+      const input = this.inputMap.get(f.key);
+      if (!input) continue;
+      if (f.fieldType === 'boolean') {
+        (input as HTMLInputElement).checked = f.value as boolean;
+      } else if (f.fieldType === 'number') {
+        input.value = this.formatValue(f.value as number, f.step ?? 1);
+      } else {
+        input.value = f.value as string;
+      }
     }
   }
 
