@@ -45,6 +45,7 @@ export class TilesetEditorController {
 
   private placementPreview?: Phaser.GameObjects.Image;
   private placementPreviewCollider?: Phaser.GameObjects.Rectangle;
+  private eraserPreview?: Phaser.GameObjects.Rectangle;
   private selectedPlacedAsset?: PlacedAsset;
   private cameraKeys?: Record<string, Phaser.Input.Keyboard.Key>;
   placedAssets: PlacedAsset[] = [];
@@ -73,6 +74,7 @@ export class TilesetEditorController {
 
   activate(): void {
     this.createPlacementPreview();
+    this.createEraserPreview();
     this.loadPlacedTiles();
     this.registerInput();
   }
@@ -107,11 +109,16 @@ export class TilesetEditorController {
     }
 
     // Update placement preview position
+    const pointer = this.scene.input.activePointer;
+    const point = this.getSnappedPoint(pointer);
     if (this.placementPreview && this.placementPreviewCollider) {
-      const pointer = this.scene.input.activePointer;
-      const point = this.getSnappedPoint(pointer);
       this.placementPreview.setPosition(point.x, point.y);
       this.placementPreviewCollider.setPosition(point.x, point.y);
+    }
+
+    // Update eraser preview position
+    if (this.eraserPreview && this.activeTool === 'eraser') {
+      this.eraserPreview.setPosition(point.x, point.y);
     }
   }
 
@@ -119,6 +126,7 @@ export class TilesetEditorController {
     this.deactivate();
     this.placementPreview?.destroy();
     this.placementPreviewCollider?.destroy();
+    this.eraserPreview?.destroy();
     for (const pa of this.placedAssets) {
       pa.sprite.destroy();
       pa.collider.destroy();
@@ -144,6 +152,15 @@ export class TilesetEditorController {
       .setStrokeStyle(2, 0x68d391, 0.7)
       .setFillStyle(0x68d391, 0.1)
       .setDepth(901);
+  }
+
+  private createEraserPreview(): void {
+    this.eraserPreview = this.scene.add
+      .rectangle(0, 0, this.gridSize, this.gridSize)
+      .setStrokeStyle(2, 0xff4444, 0.9)
+      .setFillStyle(0xff4444, 0.1)
+      .setDepth(901)
+      .setVisible(this.activeTool === 'eraser');
   }
 
   refreshPlacementPreview(): void {
@@ -551,6 +568,7 @@ export class TilesetEditorController {
     this.colliderWidth = asset.defaultColliderWidth;
     this.colliderHeight = asset.defaultColliderHeight;
     this.selectedPlacedAsset = undefined;
+    this.setTool('paint');
     this.refreshPlacedHighlights();
     this.refreshPlacementPreview();
     this.callbacks.onAssetChanged?.(asset);
@@ -563,6 +581,7 @@ export class TilesetEditorController {
     const showPreview = tool === 'paint';
     this.placementPreview?.setVisible(showPreview);
     this.placementPreviewCollider?.setVisible(showPreview);
+    this.eraserPreview?.setVisible(tool === 'eraser');
 
     // Set cursor on the game canvas
     const canvas = this.scene.game.canvas;

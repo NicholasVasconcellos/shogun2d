@@ -439,8 +439,8 @@
   {
     "id": 16,
     "name": "Fix Paint Auto-Switch and Eraser Highlight",
-    "status": "pending",
-    "passes": 0,
+    "status": "done",
+    "passes": 1,
     "Definition of Done": "Selecting a tile in the asset grid auto-switches tool to 'paint' (even if eraser was active). Eraser mode shows a red-tinted border rectangle highlighting the current grid cell under the cursor. Both behaviors work in the tileset editor mode.",
     "description": "Two bug fixes for the tileset editor: (1) When the user selects a tile from the asset grid while in eraser mode, the tool should automatically switch to paint mode. (2) When the eraser tool is active, a visual indicator (red-tinted border rectangle) should highlight the grid cell under the cursor, so the user can see exactly which cell will be erased.",
     "category": "Bug Fixes",
