@@ -4,11 +4,15 @@ import { DevPanel } from '../debug/DevPanel';
 import { getBuilderAssetById } from '../level/builderAssets';
 import { LevelBuilder } from '../level/LevelBuilder';
 import { getLayers, getLevelTiles } from '../level/levelState';
+import { EditorOverlay } from '../editor/EditorOverlay';
+import { PlayerGameObject } from '../gameObject/PlayerGameObject';
+import { createInstance, updateInstance } from '../gameObject/gameObjectState';
 
 export class GameScene extends Phaser.Scene {
   private player!: PlayerController;
   private devPanel!: DevPanel;
   private level!: LevelBuilder;
+  private editorOverlay!: EditorOverlay;
   private devMode = true;
   private showColliders = false;
   private tileSprites: Phaser.GameObjects.Image[] = [];
@@ -38,10 +42,15 @@ export class GameScene extends Phaser.Scene {
     cam.setDeadzone(80, 60);
     cam.setZoom(1);
 
+    // Register player as a PlayerGameObject in the state store
+    const playerGameObject = new PlayerGameObject('player-1', 'Player', this.player);
+    const playerInstanceId = createInstance('player', 'Player', spawnX, spawnY);
+    updateInstance(playerInstanceId, { gameObject: playerGameObject });
+
     // Dev panel
     if (this.devMode) {
       this.devPanel = new DevPanel(() => {
-        this.openLevelBuilder();
+        this.editorOverlay.toggle();
       }, () => {
         this.scene.start('SpriteEditor');
       }, {
@@ -76,6 +85,9 @@ export class GameScene extends Phaser.Scene {
         }
       );
 
+      // Create editor overlay
+      this.editorOverlay = new EditorOverlay(this, this.devPanel);
+
       this.physics.world.drawDebug = false;
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
         this.devPanel.destroy();
@@ -93,25 +105,25 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.input.keyboard?.addKey('F3').on('down', () => {
-      this.openLevelBuilder();
+      this.editorOverlay.toggle();
     });
 
     this.input.keyboard?.addKey(Phaser.Input.Keyboard.KeyCodes.ESC).on('down', () => {
-      this.openLevelBuilder();
+      this.editorOverlay.toggle();
     });
 
     this.input.keyboard?.addKey('F4').on('down', () => {
       this.scene.start('SpriteEditor');
     });
 
-    // On wake: rebuild tiles (level may have changed in editor), resume physics
-    this.events.on(Phaser.Scenes.Events.WAKE, () => {
-      this.rebuildPlacedTiles();
-      this.physics.resume();
-    });
   }
 
   update(_time: number, delta: number): void {
+    if (this.editorOverlay?.isOpen) {
+      this.editorOverlay.update(delta);
+      return;
+    }
+
     this.player.update(delta);
 
     // Respawn on fall
@@ -125,19 +137,7 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private openLevelBuilder(): void {
-    this.physics.pause();
-    (this.player.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
-    this.scene.sleep();
-    this.scene.launch('LevelBuilder', {
-      playerX: this.player.sprite.x,
-      playerY: this.player.sprite.y,
-      playerFlipX: this.player.sprite.flipX,
-      playerAnim: this.player.sprite.anims.currentAnim?.key,
-    });
-  }
-
-  private rebuildPlacedTiles(): void {
+  rebuildPlacedTiles(): void {
     // Destroy old tile sprites and platform physics bodies
     this.tileSprites.forEach((s) => s.destroy());
     this.tileSprites = [];

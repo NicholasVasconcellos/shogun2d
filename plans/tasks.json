@@ -381,8 +381,8 @@
   {
     "id": 14,
     "name": "Rewire GameScene to Use EditorOverlay",
-    "status": "pending",
-    "passes": 0,
+    "status": "done",
+    "passes": 1,
     "Definition of Done": "GameScene creates EditorOverlay in create(), registers player as PlayerGameObject, opens overlay via ESC/F3 instead of launching LevelBuilderScene. WAKE event handler removed. update() routes to overlay when active. Game compiles and runs — pressing ESC opens the editor overlay on top of the game world.",
     "description": "Modify GameScene to use the new EditorOverlay instead of launching LevelBuilderScene as a separate scene. The DevPanel is now owned/managed through the overlay. The player is registered as a PlayerGameObject in the gameObjectState. The overlay is toggled via ESC/F3 keyboard shortcuts.",
     "category": "Overlay & Integration",
