@@ -12,7 +12,7 @@ export class GameScene extends Phaser.Scene {
   private devMode = true;
   private showColliderOverlays = false;
   private colliderOverlays: Phaser.GameObjects.Rectangle[] = [];
-  private playerColliderOverlay?: Phaser.GameObjects.Rectangle;
+  private playerColliderOverlay?: Phaser.GameObjects.Shape;
   private tileSprites: Phaser.GameObjects.Image[] = [];
 
   constructor() {
@@ -30,13 +30,7 @@ export class GameScene extends Phaser.Scene {
     const spawnY = 160;
     this.player = new PlayerController(this, spawnX, spawnY);
     if (this.devMode) {
-      this.playerColliderOverlay = this.createColliderOverlay(
-        this.player.sprite.x,
-        this.player.sprite.y,
-        this.getPlayerBody().width,
-        this.getPlayerBody().height,
-        this.player.sprite.depth + 1
-      );
+      this.playerColliderOverlay = this.createPlayerOverlay();
       this.updateColliderOverlayPositions();
     }
 
@@ -132,13 +126,7 @@ export class GameScene extends Phaser.Scene {
     // Destroy old collider overlays (rebuilt below)
     this.destroyColliderOverlays();
     if (this.devMode && this.playerColliderOverlay === undefined) {
-      this.playerColliderOverlay = this.createColliderOverlay(
-        this.player.sprite.x,
-        this.player.sprite.y,
-        this.getPlayerBody().width,
-        this.getPlayerBody().height,
-        this.player.sprite.depth + 1
-      );
+      this.playerColliderOverlay = this.createPlayerOverlay();
     }
 
     this.buildPlacedTiles();
@@ -188,6 +176,18 @@ export class GameScene extends Phaser.Scene {
       .setVisible(this.showColliderOverlays);
   }
 
+  private createPlayerOverlay(): Phaser.GameObjects.Shape {
+    const body = this.getPlayerBody();
+    const depth = this.player.sprite.depth + 1;
+    if (body.isCircle) {
+      return this.add.circle(body.center.x, body.center.y, body.halfWidth, 0x19c37d, 0.18)
+        .setStrokeStyle(2, 0x19c37d, 1)
+        .setDepth(depth)
+        .setVisible(this.showColliderOverlays);
+    }
+    return this.createColliderOverlay(body.center.x, body.center.y, body.width, body.height, depth);
+  }
+
   private updateColliderOverlayPositions(): void {
     const playerBody = this.getPlayerBody();
     if (!this.playerColliderOverlay) {
@@ -195,8 +195,12 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.playerColliderOverlay.setPosition(playerBody.center.x, playerBody.center.y);
-    this.playerColliderOverlay.setSize(playerBody.width, playerBody.height);
-    this.playerColliderOverlay.setDisplaySize(playerBody.width, playerBody.height);
+    if (playerBody.isCircle) {
+      (this.playerColliderOverlay as Phaser.GameObjects.Arc).setRadius(playerBody.halfWidth);
+    } else {
+      (this.playerColliderOverlay as Phaser.GameObjects.Rectangle).setSize(playerBody.width, playerBody.height);
+      (this.playerColliderOverlay as Phaser.GameObjects.Rectangle).setDisplaySize(playerBody.width, playerBody.height);
+    }
   }
 
   private getPlayerBody(): Phaser.Physics.Arcade.Body {

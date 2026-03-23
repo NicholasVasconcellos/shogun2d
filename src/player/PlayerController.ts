@@ -128,11 +128,14 @@ export class PlayerController {
     this.sprite.setScale(2);
     const collider = getColliderConfig();
     if (collider.type === 'rectangle') {
-      this.sprite.setSize(collider.width * collider.scale, collider.height * collider.scale);
+      this.sprite.setBodySize(collider.width * collider.scale, collider.height * collider.scale);
       this.sprite.setOffset(collider.offsetX, collider.offsetY);
     } else {
-      const body = this.sprite.body as Phaser.Physics.Arcade.Body;
-      body.setCircle(collider.radius * collider.scale, collider.circleOffsetX, collider.circleOffsetY);
+      this.sprite.setCircle(
+        collider.radius * collider.scale,
+        collider.circleOffsetX,
+        collider.circleOffsetY
+      );
     }
     this.sprite.setCollideWorldBounds(false);
 

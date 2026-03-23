@@ -10,17 +10,17 @@ export interface ColliderConfig {
   scale: number;
 }
 
-const STORAGE_KEY = 'shogun2d-collider';
+const STORAGE_KEY = 'shogun2d-collider-v2';
 
 const DEFAULT_COLLIDER: ColliderConfig = {
-  type: 'rectangle',
+  type: 'circle',
   width: 24,
   height: 40,
   offsetX: 36,
   offsetY: 42,
-  radius: 20,
-  circleOffsetX: 38,
-  circleOffsetY: 38,
+  radius: 14,
+  circleOffsetX: 34,
+  circleOffsetY: 54,
   scale: 1,
 };
 
