@@ -250,8 +250,8 @@
   {
     "id": 10,
     "name": "Create EditorLeftPanel",
-    "status": "pending",
-    "passes": 0,
+    "status": "done",
+    "passes": 1,
     "Definition of Done": "src/editor/EditorLeftPanel.ts exists with a DOM-based left sidebar that supports two modes: tileset (asset grid, collider controls, layer management) and game editor (search bar, prefab palette, hierarchy list). Mode toggle buttons switch between modes. File compiles without errors.",
     "description": "Create the left sidebar panel as a DOM-based UI component, extracting the sidebar portion of LevelBuilderScene's buildUI(). It has a mode toggle at the top (tile grid icon / globe icon) and renders different content per mode. Tileset mode shows the asset grid, collider width/height controls, and layer management. Game Editor mode shows a search bar, prefab type palette, and a flat hierarchy list with type tags.",
     "category": "Editor Extraction",
