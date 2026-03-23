@@ -48,8 +48,8 @@
   {
     "id": 3,
     "name": "Create Game Object State Store",
-    "status": "pending",
-    "passes": 0,
+    "status": "done",
+    "passes": 1,
     "Definition of Done": "src/gameObject/gameObjectState.ts exists with prefab registry, instance CRUD functions, and override tracking. A 'player' prefab is registered at init using PlayerController's DEFAULT_CONFIG. File compiles without errors.",
     "description": "Create the central state store for game objects, following the same module-level state pattern used in levelState.ts. This provides a prefab registry (Map of PrefabDefinition), instance management (create/read/update/delete), and override tracking (set/clear/check overrides per instance field). The player prefab should be pre-registered with defaults from PlayerController's DEFAULT_CONFIG.",
     "category": "GameObject System",
