@@ -10,9 +10,7 @@ export class GameScene extends Phaser.Scene {
   private devPanel!: DevPanel;
   private level!: LevelBuilder;
   private devMode = true;
-  private showColliderOverlays = false;
-  private colliderOverlays: Phaser.GameObjects.Rectangle[] = [];
-  private playerColliderOverlay?: Phaser.GameObjects.Shape;
+  private showColliders = false;
   private tileSprites: Phaser.GameObjects.Image[] = [];
 
   constructor() {
@@ -29,11 +27,6 @@ export class GameScene extends Phaser.Scene {
     const spawnX = 160;
     const spawnY = 160;
     this.player = new PlayerController(this, spawnX, spawnY);
-    if (this.devMode) {
-      this.playerColliderOverlay = this.createPlayerOverlay();
-      this.updateColliderOverlayPositions();
-    }
-
     // Collisions
     this.physics.add.collider(this.player.sprite, this.level.platforms);
     this.physics.add.collider(this.player.sprite, this.level.walls);
@@ -52,16 +45,16 @@ export class GameScene extends Phaser.Scene {
       }, () => {
         this.scene.start('SpriteEditor');
       }, {
-        viewColliders: this.showColliderOverlays,
-        onViewCollidersChange: (enabled) => this.setColliderOverlayVisibility(enabled),
+        viewColliders: this.showColliders,
+        onViewCollidersChange: (enabled) => this.setColliderVisibility(enabled),
       });
+      this.physics.world.drawDebug = false;
       this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-        this.destroyColliderOverlays();
         this.devPanel.destroy();
       });
 
       this.input.keyboard?.addKey('F2').on('down', () => {
-        this.setColliderOverlayVisibility(!this.showColliderOverlays);
+        this.setColliderVisibility(!this.showColliders);
       });
     }
 
@@ -100,7 +93,6 @@ export class GameScene extends Phaser.Scene {
     }
 
     if (this.devMode) {
-      this.updateColliderOverlayPositions();
       this.devPanel.update();
     }
   }
@@ -122,12 +114,6 @@ export class GameScene extends Phaser.Scene {
     this.tileSprites.forEach((s) => s.destroy());
     this.tileSprites = [];
     this.level.platforms.clear(true, true);
-
-    // Destroy old collider overlays (rebuilt below)
-    this.destroyColliderOverlays();
-    if (this.devMode && this.playerColliderOverlay === undefined) {
-      this.playerColliderOverlay = this.createPlayerOverlay();
-    }
 
     this.buildPlacedTiles();
   }
@@ -156,68 +142,15 @@ export class GameScene extends Phaser.Scene {
         body.setOffset(-tile.colliderWidth / 2, -tile.colliderHeight / 2);
       }
 
-      if (this.devMode) {
-        const overlay = this.createColliderOverlay(tile.x, tile.y, tile.colliderWidth, tile.colliderHeight, sprite.depth + 1);
-        this.colliderOverlays.push(overlay);
-      }
     });
   }
 
-  private createColliderOverlay(
-    x: number,
-    y: number,
-    width: number,
-    height: number,
-    depth: number
-  ): Phaser.GameObjects.Rectangle {
-    return this.add.rectangle(x, y, width, height, 0x19c37d, 0.18)
-      .setStrokeStyle(2, 0x19c37d, 1)
-      .setDepth(depth)
-      .setVisible(this.showColliderOverlays);
-  }
-
-  private createPlayerOverlay(): Phaser.GameObjects.Shape {
-    const body = this.getPlayerBody();
-    const depth = this.player.sprite.depth + 1;
-    if (body.isCircle) {
-      return this.add.circle(body.center.x, body.center.y, body.halfWidth, 0x19c37d, 0.18)
-        .setStrokeStyle(2, 0x19c37d, 1)
-        .setDepth(depth)
-        .setVisible(this.showColliderOverlays);
+  private setColliderVisibility(enabled: boolean): void {
+    this.showColliders = enabled;
+    this.physics.world.drawDebug = enabled;
+    if (!enabled) {
+      this.physics.world.debugGraphic.clear();
     }
-    return this.createColliderOverlay(body.center.x, body.center.y, body.width, body.height, depth);
-  }
-
-  private updateColliderOverlayPositions(): void {
-    const playerBody = this.getPlayerBody();
-    if (!this.playerColliderOverlay) {
-      return;
-    }
-
-    this.playerColliderOverlay.setPosition(playerBody.center.x, playerBody.center.y);
-    if (playerBody.isCircle) {
-      (this.playerColliderOverlay as Phaser.GameObjects.Arc).setRadius(playerBody.halfWidth);
-    } else {
-      (this.playerColliderOverlay as Phaser.GameObjects.Rectangle).setSize(playerBody.width, playerBody.height);
-      (this.playerColliderOverlay as Phaser.GameObjects.Rectangle).setDisplaySize(playerBody.width, playerBody.height);
-    }
-  }
-
-  private getPlayerBody(): Phaser.Physics.Arcade.Body {
-    return this.player.sprite.body as Phaser.Physics.Arcade.Body;
-  }
-
-  private setColliderOverlayVisibility(enabled: boolean): void {
-    this.showColliderOverlays = enabled;
-    this.colliderOverlays.forEach((overlay) => overlay.setVisible(enabled));
-    this.playerColliderOverlay?.setVisible(enabled);
     this.devPanel?.setViewCollidersEnabled(enabled);
-  }
-
-  private destroyColliderOverlays(): void {
-    this.colliderOverlays.forEach((overlay) => overlay.destroy());
-    this.colliderOverlays = [];
-    this.playerColliderOverlay?.destroy();
-    this.playerColliderOverlay = undefined;
   }
 }
